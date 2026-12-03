@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 86" role="img" aria-label="BurrFect icon">
+  <defs>
+    <mask id="burr-mask" maskUnits="userSpaceOnUse" x="-36" y="-36" width="72" height="72">
+      <rect x="-36" y="-36" width="72" height="72" fill="#fff"/>
+      <circle r="18.8" fill="#000"/>
+      <circle cx="0.0" cy="-26.4" r="5.8" fill="#000"/>
+      <circle cx="0.0" cy="-26.4" r="2.75" fill="#fff"/>
+      <circle cx="22.86" cy="13.2" r="5.8" fill="#000"/>
+      <circle cx="22.86" cy="13.2" r="2.75" fill="#fff"/>
+      <circle cx="-22.86" cy="13.2" r="5.8" fill="#000"/>
+      <circle cx="-22.86" cy="13.2" r="2.75" fill="#fff"/>
+      <path d="M7.46 -19.95Q13.40 -23.21 21.15 -23.08M13.55 -16.44Q20.23 -17.58 27.51 -14.94M18.16 -11.13Q24.85 -10.04 30.87 -5.17M20.80 -4.61Q26.76 -1.40 30.87 5.17M13.55 16.44Q13.40 23.21 9.41 29.85M7.46 19.95Q5.11 26.31 -0.82 31.29M0.56 21.29Q-3.73 26.54 -10.96 29.32M-6.41 20.31Q-12.17 23.88 -19.91 24.15M-21.01 3.52Q-26.80 0.00 -30.56 -6.77M-21.01 -3.52Q-25.34 -8.73 -26.69 -16.35M-18.72 -10.16Q-21.12 -16.50 -19.91 -24.15M-14.39 -15.70Q-14.60 -22.48 -10.96 -29.32" stroke="#000" stroke-width="2.7" stroke-linecap="round" fill="none"/>
+    </mask>
+    <mask id="back-overlap" maskUnits="userSpaceOnUse" x="0" y="0" width="104" height="86">
+      <rect width="104" height="86" fill="#fff"/>
+      <circle cx="67" cy="50" r="37.2" fill="#000"/>
+      <circle cx="67" cy="50" r="16.4" fill="#fff"/>
+    </mask>
+    <g id="burr">
+      <circle r="34.0" mask="url(#burr-mask)"/>
+    </g>
+  </defs>
+  <g fill="#111">
+    <g mask="url(#back-overlap)">
+      <use href="#burr" x="36" y="36"/>
+    </g>
+    <use href="#burr" x="67" y="50"/>
+  </g>
+</svg>

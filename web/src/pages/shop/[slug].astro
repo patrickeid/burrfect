@@ -1,0 +1,491 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import CoffeeBagArt from '@/components/CoffeeBagArt.astro';
+import ProductCard from '@/components/ProductCard.astro';
+import { formatCad, getDictionary, getProductBySlug, getSubscriptionPriceCents } from '@/i18n';
+
+const { slug } = Astro.params;
+const t = getDictionary();
+const product = slug ? getProductBySlug(slug) : undefined;
+
+if (!product) {
+  return Astro.redirect('/shop');
+}
+
+const isActive = product.status === 'active';
+const isComingSoon = product.status === 'coming_soon';
+const isGear = product.status === 'inquiry';
+const sub340Cents = getSubscriptionPriceCents(product, '340g');
+const sub1kgCents = getSubscriptionPriceCents(product, '1kg');
+const related = t.products.filter((p) => p.slug !== product.slug && p.status === 'active').slice(0, 3);
+---
+
+<BaseLayout title={product.name} description={product.description} activeNav="shop">
+  <section class="section" style="padding-top:36px;">
+    <div class="container">
+      <a href="/shop" class="back-link">&larr; {t.shop.actions.backToShop}</a>
+
+      <div class="pdp-grid">
+        <!-- Left Visual Stage -->
+        <div class="pdp-visual-col">
+          <div class="pdp-stage">
+            <span
+              class={`badge ${
+                isComingSoon ? 'badge-amber' : isGear ? 'badge-dark' : 'badge-teal'
+              }`}
+              style="position:absolute;top:18px;left:18px;"
+            >
+              {isComingSoon ? t.shop.badges.comingSoon : isGear ? t.shop.badges.inquiry : product.badge}
+            </span>
+            <CoffeeBagArt product={product} size="detail" />
+          </div>
+
+          <div class="pdp-photo-strip">
+            <div class="pdp-photo-card">
+              <img src={product.image} alt={`${product.name} roastery visual`} />
+            </div>
+            {product.secondaryImage ? (
+              <div class="pdp-photo-card">
+                <img src={product.secondaryImage} alt="Flat burr machined steel disc" />
+              </div>
+            ) : (
+              <div class="pdp-photo-card">
+                <img src="/images/Grinders_Opener-900x560.jpg" alt="BurrFect precision grind philosophy" style="object-fit:contain;background:#fff;padding:10px;" />
+              </div>
+            )}
+          </div>
+        </div>
+
+        <!-- Right Details & Purchase Box -->
+        <div class="pdp-info-col">
+          <span class="eyebrow">{product.origin} &middot; {product.region}</span>
+          <h1 style="font-size:clamp(2rem,3.4vw,2.85rem);margin-bottom:8px;">{product.name}</h1>
+          <p style="font-size:1.05rem;color:var(--ink-secondary);margin-bottom:16px;">{product.subtitle}</p>
+
+          <div class="product-notes" style="margin-bottom:20px;">
+            {product.tastingNotes.map((note) => (
+              <span class="note-pill" style="font-size:0.84rem;padding:6px 13px;">{note}</span>
+            ))}
+          </div>
+
+          <p style="color:var(--ink-primary);line-height:1.7;margin-bottom:22px;">{product.description}</p>
+
+          {isActive && (
+            <div
+              class="pdp-purchase-card"
+              id="pdp-purchase-box"
+              data-slug={product.slug}
+              data-name={product.name}
+              data-price-340={product.priceCents}
+              data-price-1kg={product.price1kgCents}
+              data-sub-340={sub340Cents}
+              data-sub-1kg={sub1kgCents}
+            >
+              <div class="pdp-price-header">
+                <div>
+                  <span id="pdp-live-price" class="pdp-price-big">{formatCad(sub340Cents)}</span>
+                  <span id="pdp-live-suffix" style="color:var(--ink-secondary);font-size:0.9rem;"> / 340g · Monthly</span>
+                </div>
+                <span class="badge badge-teal">Free Shipping Over $100</span>
+              </div>
+
+              <!-- Purchase Type Radio Cards -->
+              <div class="form-group">
+                <label>{t.shop.options.purchaseTypeLabel}</label>
+                <div class="purchase-type-grid">
+                  <label class="choice-card selected" data-purchase="subscription">
+                    <input type="radio" name="purchaseType" value="subscription" checked />
+                    <div>
+                      <strong>Subscribe &amp; Save 10%</strong>
+                      <span>Monthly 340g · Pause anytime</span>
+                    </div>
+                  </label>
+                  <label class="choice-card" data-purchase="one_time">
+                    <input type="radio" name="purchaseType" value="one_time" />
+                    <div>
+                      <strong>One-Time Purchase</strong>
+                      <span>{formatCad(product.priceCents)} / 340g</span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <div class="grid-2" style="gap:14px;">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="pdp-bag-size">{t.shop.options.bagSizeLabel}</label>
+                  <select id="pdp-bag-size" class="input">
+                    {t.shop.bagSizes.map((s) => (
+                      <option value={s.id}>{s.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="pdp-grind">{t.shop.options.grindLabel}</label>
+                  <select id="pdp-grind" class="input">
+                    {t.shop.grinds.map((g) => (
+                      <option value={g.id}>{g.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid-2" style="gap:14px;margin-top:14px;">
+                <div class="form-group" id="pdp-freq-wrap" style="margin-bottom:0;">
+                  <label for="pdp-frequency">{t.shop.options.frequencyLabel}</label>
+                  <select id="pdp-frequency" class="input">
+                    {t.shop.frequencies.map((f) => (
+                      <option value={f.id}>{f.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="pdp-qty">{t.shop.options.quantityLabel}</label>
+                  <input id="pdp-qty" type="number" class="input" min="1" max="20" value="1" />
+                </div>
+              </div>
+
+              <button type="button" id="pdp-add-btn" class="btn btn-primary" style="width:100%;margin-top:18px;">
+                {t.shop.actions.addToBag}
+              </button>
+            </div>
+          )}
+
+          {isComingSoon && (
+            <div class="pdp-purchase-card">
+              <span class="badge badge-amber" style="margin-bottom:10px;">{t.shop.badges.comingSoon}</span>
+              <h3 style="font-size:1.35rem;margin-bottom:8px;">Upcoming Seasonal Micro-Lot</h3>
+              <p style="font-size:0.92rem;color:var(--ink-secondary);margin-bottom:16px;">
+                {product.priceCents > 0
+                  ? `This harvest slot is reserved for our next seasonal release (${formatCad(product.priceCents)} / 340g). Leave your email for first-roast notification.`
+                  : 'This harvest slot is reserved for our next rotating seasonal micro-lot — retail pricing varies per release based on green bean cost. Leave your email for first-roast notification.'}
+              </p>
+              <form id="pdp-waitlist-form" style="display:flex;gap:10px;flex-wrap:wrap;">
+                <input
+                  type="email"
+                  id="pdp-waitlist-email"
+                  class="input"
+                  style="flex:1;min-width:200px;"
+                  placeholder="you@example.com"
+                  required
+                />
+                <button type="submit" class="btn btn-dark">{t.shop.actions.notifyMe}</button>
+              </form>
+              <div id="pdp-waitlist-msg" style="margin-top:10px;"></div>
+            </div>
+          )}
+
+          {isGear && (
+            <div class="pdp-purchase-card">
+              <span class="badge badge-dark" style="margin-bottom:10px;">Equipment Consultation</span>
+              <h3 style="font-size:1.35rem;margin-bottom:8px;">Flat-Burr Grinders &amp; Replacement Burrs</h3>
+              <p style="font-size:0.92rem;color:var(--ink-secondary);margin-bottom:18px;">
+                Whether you are upgrading a home espresso bar or outfitting a cafe with 64mm–83mm flat-burr grinders, our team helps match equipment to your menu.
+              </p>
+              <a href="/wholesale" class="btn btn-primary" style="width:100%;">
+                {t.shop.actions.inquireGear} &rarr;
+              </a>
+            </div>
+          )}
+
+          <!-- Spec Sheet -->
+          <div class="spec-grid">
+            <div><span>Process</span><strong>{product.process}</strong></div>
+            <div><span>Elevation</span><strong>{product.elevation}</strong></div>
+            <div><span>Varietal</span><strong>{product.varietal}</strong></div>
+            <div><span>Roast Profile</span><strong>{product.roastLabel}</strong></div>
+          </div>
+
+          <div class="roaster-note-box">
+            <strong>Roaster's Note:</strong> {product.roasterNote}
+            <br />
+            <span style="color:var(--accent-teal);font-weight:600;display:inline-block;margin-top:6px;">
+              Brew Tip: {product.brewRecommendation}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Related Active Roasts -->
+      {related.length > 0 && (
+        <div style="margin-top:80px;">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">Explore More Roasts</span>
+              <h2>Freshly Roasted in 340g Bags</h2>
+            </div>
+            <a href="/shop" class="btn btn-outline btn-sm">View All</a>
+          </div>
+          <div class="grid-3">
+            {related.map((p) => (
+              <ProductCard product={p} />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  </section>
+</BaseLayout>
+
+<script is:inline>
+  (() => {
+    const box = document.getElementById('pdp-purchase-box');
+    if (box) {
+      const slug = box.getAttribute('data-slug');
+      const name = box.getAttribute('data-name');
+      const p340 = Number(box.getAttribute('data-price-340'));
+      const p1kg = Number(box.getAttribute('data-price-1kg'));
+      const s340 = Number(box.getAttribute('data-sub-340'));
+      const s1kg = Number(box.getAttribute('data-sub-1kg'));
+
+      const bagSizeEl = document.getElementById('pdp-bag-size');
+      const grindEl = document.getElementById('pdp-grind');
+      const freqEl = document.getElementById('pdp-frequency');
+      const freqWrap = document.getElementById('pdp-freq-wrap');
+      const qtyEl = document.getElementById('pdp-qty');
+      const priceEl = document.getElementById('pdp-live-price');
+      const suffixEl = document.getElementById('pdp-live-suffix');
+      const choiceCards = box.querySelectorAll('.choice-card');
+
+      const getPurchaseType = () =>
+        box.querySelector('input[name="purchaseType"]:checked')?.value || 'subscription';
+
+      const formatCad = (cents) =>
+        new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(cents / 100);
+
+      const syncPrice = () => {
+        const type = getPurchaseType();
+        const size = bagSizeEl.value;
+        const unit =
+          type === 'subscription'
+            ? size === '1kg'
+              ? s1kg
+              : s340
+            : size === '1kg'
+              ? p1kg
+              : p340;
+        if (priceEl) priceEl.textContent = formatCad(unit);
+        const freqText =
+          freqEl.value === 'weekly' ? 'Weekly' : freqEl.value === 'biweekly' ? 'Every 2 Weeks' : 'Monthly';
+        if (suffixEl) {
+          suffixEl.textContent = type === 'subscription' ? ` / ${size} · ${freqText}` : ` / ${size}`;
+        }
+        if (freqWrap) freqWrap.style.opacity = type === 'subscription' ? '1' : '0.45';
+        if (freqEl) freqEl.disabled = type !== 'subscription';
+
+        choiceCards.forEach((c) => {
+          c.classList.toggle('selected', c.dataset.purchase === type);
+        });
+        return unit;
+      };
+
+      choiceCards.forEach((card) => {
+        card.addEventListener('click', () => {
+          const input = card.querySelector('input');
+          if (input) input.checked = true;
+          syncPrice();
+        });
+      });
+
+      bagSizeEl?.addEventListener('change', syncPrice);
+      freqEl?.addEventListener('change', syncPrice);
+
+      document.getElementById('pdp-add-btn')?.addEventListener('click', () => {
+        const unitPriceCents = syncPrice();
+        const purchaseType = getPurchaseType();
+        window.BurrFectCart?.addItem({
+          slug,
+          name,
+          bagSize: bagSizeEl.value,
+          grindType: grindEl.value,
+          purchaseType,
+          frequency: purchaseType === 'subscription' ? freqEl.value : null,
+          unitPriceCents,
+          quantity: Math.max(1, Math.min(20, Number(qtyEl.value) || 1)),
+        });
+      });
+
+      syncPrice();
+    }
+
+    document.getElementById('pdp-waitlist-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('pdp-waitlist-email');
+      const msg = document.getElementById('pdp-waitlist-msg');
+      if (!input || !msg) return;
+      const resp = await fetch('/api/newsletter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: input.value.trim(), interest: window.location.pathname }),
+      });
+      const data = await resp.json();
+      msg.innerHTML = resp.ok
+        ? `<div class="alert alert-success">${data.message}</div>`
+        : `<div class="alert alert-error">${data.error}</div>`;
+      if (resp.ok) input.value = '';
+    });
+  })();
+</script>
+
+<style>
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--ink-secondary);
+    margin-bottom: 26px;
+  }
+
+  .back-link:hover {
+    color: var(--ink-primary);
+  }
+
+  .pdp-grid {
+    display: grid;
+    grid-template-columns: 0.95fr 1.05fr;
+    gap: 48px;
+    align-items: start;
+  }
+
+  .pdp-stage {
+    position: relative;
+    background: radial-gradient(circle at 50% 35%, #fdfaf5 0%, #eae0d1 100%);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 46px 24px 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 410px;
+  }
+
+  .pdp-photo-strip {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-top: 14px;
+  }
+
+  .pdp-photo-card {
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    border: 1px solid var(--border-subtle);
+    height: 148px;
+  }
+
+  .pdp-photo-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .pdp-purchase-card {
+    background: #fff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 24px;
+  }
+
+  .pdp-price-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #f0e8dc;
+  }
+
+  .pdp-price-big {
+    font-family: var(--font-display);
+    font-size: 2rem;
+    font-weight: 700;
+  }
+
+  .purchase-type-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .choice-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1.5px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+
+  .choice-card.selected {
+    border-color: var(--accent-teal);
+    background: var(--accent-teal-soft);
+  }
+
+  .choice-card input {
+    margin-top: 3px;
+    accent-color: var(--accent-teal);
+  }
+
+  .choice-card strong {
+    display: block;
+    font-size: 0.88rem;
+  }
+
+  .choice-card span {
+    display: block;
+    font-size: 0.77rem;
+    color: var(--ink-secondary);
+  }
+
+  .spec-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .spec-grid > div {
+    background: var(--bg-oat);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+  }
+
+  .spec-grid span {
+    display: block;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+    font-weight: 700;
+  }
+
+  .spec-grid strong {
+    font-size: 0.94rem;
+    color: var(--ink-primary);
+  }
+
+  .roaster-note-box {
+    background: #fff;
+    border-left: 3px solid var(--accent-copper);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    padding: 16px 18px;
+    font-size: 0.92rem;
+    color: var(--ink-secondary);
+    box-shadow: var(--shadow-sm);
+  }
+
+  @media (max-width: 900px) {
+    .pdp-grid,
+    .purchase-type-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

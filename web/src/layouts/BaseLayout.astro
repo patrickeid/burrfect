@@ -1,0 +1,529 @@
+---
+import '@/styles/global.css';
+import { getDictionary } from '@/i18n';
+import { getSessionUser } from '@/lib/auth';
+
+interface Props {
+  title: string;
+  description?: string;
+  activeNav?: 'home' | 'shop' | 'subscribe' | 'brew-guides' | 'about' | 'account' | 'wholesale';
+}
+
+const { title, description, activeNav } = Astro.props;
+const t = getDictionary();
+const user = await getSessionUser(Astro.cookies);
+const pageTitle = title.includes('BurrFect') ? title : `${title} — ${t.brand.name}`;
+const pageDesc = description ?? t.brand.shortDesc;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={pageDesc} />
+    <link rel="icon" type="image/svg+xml" href="/images/logo-icon.svg" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body
+    data-user-signed-in={user ? 'true' : 'false'}
+    data-user-email={user?.email ?? ''}
+    data-user-name={user ? `${user.firstName} ${user.lastName}` : ''}
+  >
+    <div class="announcement-bar">
+      <span>FREE CANADIAN SHIPPING</span> on orders over $100 &middot; Save <span>10%</span> on Monthly 340g Subscriptions
+    </div>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="/" class="brand-link" aria-label="BurrFect Home">
+          <img src="/images/logo.svg" alt="BurrFect Specialty Coffee" />
+        </a>
+
+        <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
+          <a href="/" class={activeNav === 'home' ? 'active' : ''}>{t.nav.home}</a>
+          <a href="/shop" class={activeNav === 'shop' ? 'active' : ''}>{t.nav.shop}</a>
+          <a href="/subscribe" class={activeNav === 'subscribe' ? 'active' : ''}>{t.nav.subscribe}</a>
+          <a href="/brew-guides" class={activeNav === 'brew-guides' ? 'active' : ''}>{t.nav.brewGuides}</a>
+          <a href="/about" class={activeNav === 'about' ? 'active' : ''}>{t.nav.about}</a>
+        </nav>
+
+        <div class="header-actions">
+          <a href="/account" class="icon-pill-btn" aria-label="Account Dashboard">
+            <span>{user ? `${user.firstName}` : t.nav.signIn}</span>
+          </a>
+          <button type="button" class="icon-pill-btn" id="open-cart-btn" aria-label="Open coffee bag">
+            <span>{t.nav.cart}</span>
+            <span class="cart-count-pill" id="header-cart-count">0</span>
+          </button>
+          <button
+            type="button"
+            class="mobile-menu-btn"
+            id="mobile-menu-btn"
+            aria-label="Toggle menu"
+            aria-expanded="false"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div>
+            <img src="/images/logo.svg" alt="BurrFect" class="footer-brand-logo" />
+            <p style="color:var(--ink-on-dark-muted);font-size:0.92rem;max-width:320px;">
+              {t.brand.shortDesc}
+            </p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">
+              <span class="badge" style="background:rgba(255,255,255,0.08);color:#e6d9c8;">HACCP · SGS</span>
+              <span class="badge" style="background:rgba(255,255,255,0.08);color:#e6d9c8;">Organic · Ecocert</span>
+              <span class="badge" style="background:rgba(255,255,255,0.08);color:#e6d9c8;">Fairtrade</span>
+            </div>
+          </div>
+
+          <div>
+            <h4>{t.footer.shopHeading}</h4>
+            <ul class="footer-links">
+              <li><a href="/shop">Shop All Coffee</a></li>
+              <li><a href="/shop/honduras-el-izote">Honduras — El Izote</a></li>
+              <li><a href="/shop/ethiopia-yirgacheffe-aricha">Ethiopia — Yirgacheffe Aricha</a></li>
+              <li><a href="/shop/mexico-chiapas-nantic">Mexico — Chiapas Nantic RFA</a></li>
+              <li><a href="/shop/honduras-la-familia-madrid">Honduras — La Familia Madrid</a></li>
+              <li><a href="/subscribe">Monthly 340g Subscriptions</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h4>{t.footer.learnHeading}</h4>
+            <ul class="footer-links">
+              <li><a href="/brew-guides">Six Brew Guides &amp; Calculator</a></li>
+              <li><a href="/about">Our Story &amp; Certifications</a></li>
+              <li><a href="/about#faq">Shipping &amp; Grind FAQ</a></li>
+              <li><a href="/shop/flat-burr-grinder-gear">Flat-Burr Grinders &amp; Gear</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h4>{t.footer.partnersHeading}</h4>
+            <ul class="footer-links">
+              <li><a href="/account">Account Dashboard &amp; Orders</a></li>
+              <li><a href="/wholesale" style="color:#e2a273;font-weight:600;">{t.nav.wholesale} &rarr;</a></li>
+            </ul>
+            <p style="color:var(--ink-on-dark-muted);font-size:0.84rem;margin-top:14px;">
+              {t.footer.wholesaleNote}
+            </p>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <span>{t.brand.copyright}</span>
+          <span>{t.brand.location} &middot; {t.brand.email}</span>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Global Slide-Over Cart Drawer -->
+    <div class="cart-backdrop" id="cart-backdrop"></div>
+    <aside class="cart-drawer" id="cart-drawer" aria-label="Shopping Bag" aria-hidden="true">
+      <div class="cart-drawer-header">
+        <h3>{t.cart.title}</h3>
+        <button type="button" class="cart-close-btn" id="close-cart-btn" aria-label="Close bag">&times;</button>
+      </div>
+
+      <div class="cart-drawer-body" id="cart-drawer-body">
+        <!-- Populated by client script -->
+      </div>
+
+      <div class="cart-drawer-footer" id="cart-drawer-footer" style="display:none;">
+        <div id="cart-checkout-feedback"></div>
+
+        {!user && (
+          <div id="cart-guest-fields" style="margin-bottom:12px;">
+            <div class="form-group" style="margin-bottom:10px;">
+              <label for="cart-guest-name">{t.cart.guestNameLabel}</label>
+              <input id="cart-guest-name" type="text" class="input" placeholder="Your name" />
+            </div>
+            <div class="form-group" style="margin-bottom:10px;">
+              <label for="cart-guest-email">{t.cart.guestEmailLabel}</label>
+              <input id="cart-guest-email" type="email" class="input" placeholder="you@example.com" />
+            </div>
+            <p style="font-size:0.78rem;color:var(--ink-secondary);margin:0 0 8px;">
+              Want to track subscriptions &amp; spending? <a href="/account" style="color:var(--accent-teal);font-weight:700;text-decoration:underline;">Sign in first</a>.
+            </p>
+          </div>
+        )}
+
+        <div class="form-group" style="margin-bottom:12px;">
+          <label for="cart-shipping-addr">{t.cart.shippingAddressLabel}</label>
+          <input
+            id="cart-shipping-addr"
+            type="text"
+            class="input"
+            placeholder="Street address, City, Province"
+            value={user ? '420 Rue Saint-Paul O, Montréal, QC' : ''}
+          />
+        </div>
+
+        <div id="cart-shipping-banner" style="font-size:0.8rem;padding:9px 12px;border-radius:8px;margin-bottom:12px;background:var(--bg-oat);color:var(--ink-primary);"></div>
+
+        <div class="cart-summary-row">
+          <span>{t.cart.subtotal}</span>
+          <span id="cart-subtotal">$0.00</span>
+        </div>
+        <div class="cart-summary-row">
+          <span>{t.cart.shipping}</span>
+          <span id="cart-shipping" style="font-weight:700;">$9.95</span>
+        </div>
+        <div class="cart-summary-total">
+          <span>{t.cart.total}</span>
+          <span id="cart-total">$0.00</span>
+        </div>
+
+        <button type="button" class="btn btn-primary" id="cart-checkout-btn" style="width:100%;">
+          {t.cart.checkoutCta}
+        </button>
+        <p style="font-size:0.73rem;color:var(--ink-muted);margin:10px 0 0;line-height:1.45;">
+          {t.cart.checkoutDemoNote}
+        </p>
+      </div>
+    </aside>
+
+    <div class="toast-container" id="burrfect-toast" role="status" aria-live="polite"></div>
+
+    <script is:inline>
+      (() => {
+        const CART_KEY = 'burrfect_cart_v1';
+        const GRIND_LABELS = {
+          'whole-bean': 'Whole Bean',
+          espresso: 'Espresso',
+          pourover: 'Pour-Over / V60',
+          drip: 'Drip',
+          'french-press': 'French Press',
+        };
+        const FREQ_LABELS = {
+          monthly: 'Monthly',
+          biweekly: 'Every 2 Weeks',
+          weekly: 'Weekly',
+        };
+
+        const formatCad = (cents) =>
+          new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(cents / 100);
+
+        const loadCart = () => {
+          try {
+            const raw = localStorage.getItem(CART_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed)
+              ? parsed.filter((i) => i && Number.isFinite(Number(i.unitPriceCents)) && Number(i.unitPriceCents) > 0)
+              : [];
+          } catch {
+            return [];
+          }
+        };
+
+        const saveCart = (items) => {
+          localStorage.setItem(CART_KEY, JSON.stringify(items));
+          renderCart();
+        };
+
+        const showToast = (msg) => {
+          const el = document.getElementById('burrfect-toast');
+          if (!el) return;
+          el.textContent = msg;
+          el.classList.add('visible');
+          clearTimeout(window.__burrfectToastTimer);
+          window.__burrfectToastTimer = setTimeout(() => el.classList.remove('visible'), 2800);
+        };
+
+        const openCart = () => {
+          document.getElementById('cart-backdrop')?.classList.add('open');
+          const drawer = document.getElementById('cart-drawer');
+          if (drawer) {
+            drawer.classList.add('open');
+            drawer.setAttribute('aria-hidden', 'false');
+          }
+        };
+
+        const closeCart = () => {
+          document.getElementById('cart-backdrop')?.classList.remove('open');
+          const drawer = document.getElementById('cart-drawer');
+          if (drawer) {
+            drawer.classList.remove('open');
+            drawer.setAttribute('aria-hidden', 'true');
+          }
+        };
+
+        const addItem = (item, shouldOpen = true) => {
+          const items = loadCart();
+          const key = `${item.slug}|${item.bagSize}|${item.grindType}|${item.purchaseType}|${item.frequency || ''}`;
+          const existing = items.find((x) => x.key === key);
+          if (existing) {
+            existing.quantity = Math.min(20, existing.quantity + (item.quantity || 1));
+          } else {
+            items.push({ ...item, key, quantity: item.quantity || 1 });
+          }
+          saveCart(items);
+          showToast(`Added ${item.name} to your bag`);
+          if (shouldOpen) openCart();
+        };
+
+        const renderCart = () => {
+          const items = loadCart();
+          const countEl = document.getElementById('header-cart-count');
+          const bodyEl = document.getElementById('cart-drawer-body');
+          const footerEl = document.getElementById('cart-drawer-footer');
+          const subtotalEl = document.getElementById('cart-subtotal');
+          const totalEl = document.getElementById('cart-total');
+
+          const totalQty = items.reduce((acc, i) => acc + i.quantity, 0);
+          if (countEl) countEl.textContent = String(totalQty);
+          if (!bodyEl || !footerEl) return;
+
+          if (items.length === 0) {
+            bodyEl.innerHTML = `
+              <div style="text-align:center;padding:48px 16px;">
+                <img src="/images/logo-icon.svg" alt="" style="width:52px;margin:0 auto 14px;opacity:0.25;" />
+                <h4 style="font-family:var(--font-display);font-size:1.3rem;margin-bottom:8px;">Your bag is empty</h4>
+                <p style="color:var(--ink-secondary);font-size:0.9rem;margin-bottom:20px;">Explore our fresh-roasted 340g single-origin coffees or build a monthly subscription.</p>
+                <a href="/shop" class="btn btn-primary btn-sm">Shop Coffee</a>
+              </div>
+            `;
+            footerEl.style.display = 'none';
+            return;
+          }
+
+          let subtotal = 0;
+          bodyEl.innerHTML = items
+            .map((item, idx) => {
+              const lineTotal = item.unitPriceCents * item.quantity;
+              subtotal += lineTotal;
+              const subTag =
+                item.purchaseType === 'subscription'
+                  ? `<span class="badge badge-teal" style="margin-top:4px;">${FREQ_LABELS[item.frequency] || 'Monthly'} Subscription · 10% Off</span>`
+                  : `<span class="badge badge-dark" style="margin-top:4px;">One-Time</span>`;
+
+              return `
+                <div class="cart-item">
+                  <div class="cart-item-top">
+                    <div>
+                      <div class="cart-item-title">${item.name}</div>
+                      <div class="cart-item-meta">${item.bagSize} &middot; ${GRIND_LABELS[item.grindType] || item.grindType}</div>
+                      ${subTag}
+                    </div>
+                    <button type="button" data-remove-idx="${idx}" style="background:none;border:none;color:var(--ink-muted);cursor:pointer;font-size:0.78rem;text-decoration:underline;">Remove</button>
+                  </div>
+                  <div class="cart-item-bottom">
+                    <div class="qty-control">
+                      <button type="button" data-dec-idx="${idx}" aria-label="Decrease quantity">&minus;</button>
+                      <span>${item.quantity}</span>
+                      <button type="button" data-inc-idx="${idx}" aria-label="Increase quantity">+</button>
+                    </div>
+                    <strong>${formatCad(lineTotal)}</strong>
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+
+          const shippingEl = document.getElementById('cart-shipping');
+          const bannerEl = document.getElementById('cart-shipping-banner');
+          const FREE_THRESHOLD = 10000;
+          const STANDARD_SHIPPING = 995;
+          const isFree = subtotal > FREE_THRESHOLD;
+          const shippingCents = isFree ? 0 : STANDARD_SHIPPING;
+          const totalCents = subtotal + shippingCents;
+
+          if (subtotalEl) subtotalEl.textContent = formatCad(subtotal);
+          if (shippingEl) {
+            shippingEl.textContent = isFree ? 'FREE' : formatCad(shippingCents);
+            shippingEl.style.color = isFree ? 'var(--status-success)' : 'var(--ink-primary)';
+          }
+          if (bannerEl) {
+            if (isFree) {
+              bannerEl.style.background = 'var(--status-success-bg)';
+              bannerEl.style.color = 'var(--status-success)';
+              bannerEl.innerHTML = '<strong>Free shipping unlocked!</strong> Your order exceeds $100.00 CAD.';
+            } else {
+              const remaining = FREE_THRESHOLD - subtotal + 1;
+              const pct = Math.min(100, Math.round((subtotal / FREE_THRESHOLD) * 100));
+              bannerEl.style.background = 'var(--bg-oat)';
+              bannerEl.style.color = 'var(--ink-primary)';
+              bannerEl.innerHTML = `Add <strong>${formatCad(remaining)}</strong> more for <strong>FREE shipping</strong> (orders over $100)<div style="height:5px;background:#dfd4c4;border-radius:99px;margin-top:6px;overflow:hidden;"><div style="height:100%;width:${pct}%;background:var(--accent-teal);border-radius:99px;"></div></div>`;
+            }
+          }
+          if (totalEl) totalEl.textContent = formatCad(totalCents);
+          footerEl.style.display = 'block';
+
+          bodyEl.querySelectorAll('[data-remove-idx]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const i = Number(btn.getAttribute('data-remove-idx'));
+              const next = loadCart();
+              next.splice(i, 1);
+              saveCart(next);
+            });
+          });
+          bodyEl.querySelectorAll('[data-dec-idx]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const i = Number(btn.getAttribute('data-dec-idx'));
+              const next = loadCart();
+              if (next[i]) {
+                next[i].quantity -= 1;
+                if (next[i].quantity <= 0) next.splice(i, 1);
+                saveCart(next);
+              }
+            });
+          });
+          bodyEl.querySelectorAll('[data-inc-idx]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const i = Number(btn.getAttribute('data-inc-idx'));
+              const next = loadCart();
+              if (next[i]) {
+                next[i].quantity = Math.min(20, next[i].quantity + 1);
+                saveCart(next);
+              }
+            });
+          });
+        };
+
+        // Expose global cart API for product detail & subscription pages
+        window.BurrFectCart = {
+          addItem,
+          openCart,
+          closeCart,
+          loadCart,
+          saveCart,
+          showToast,
+          formatCad,
+        };
+
+        // Wire UI controls
+        document.getElementById('open-cart-btn')?.addEventListener('click', openCart);
+        document.getElementById('close-cart-btn')?.addEventListener('click', closeCart);
+        document.getElementById('cart-backdrop')?.addEventListener('click', closeCart);
+
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') closeCart();
+        });
+
+        // Mobile nav toggle
+        const mobileBtn = document.getElementById('mobile-menu-btn');
+        const navEl = document.getElementById('primary-nav');
+        mobileBtn?.addEventListener('click', () => {
+          const open = navEl?.classList.toggle('open');
+          mobileBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+
+        // Quick-add buttons on cards
+        document.addEventListener('click', (e) => {
+          const btn = e.target.closest('.js-quick-add');
+          if (!btn) return;
+          addItem({
+            slug: btn.getAttribute('data-slug'),
+            name: btn.getAttribute('data-name'),
+            bagSize: '340g',
+            grindType: 'whole-bean',
+            purchaseType: 'one_time',
+            frequency: null,
+            unitPriceCents: Number(btn.getAttribute('data-price')),
+            quantity: 1,
+          });
+        });
+
+        // Checkout submission -> POST /api/checkout
+        const checkoutBtn = document.getElementById('cart-checkout-btn');
+        checkoutBtn?.addEventListener('click', async () => {
+          const items = loadCart();
+          if (items.length === 0) return;
+
+          const feedback = document.getElementById('cart-checkout-feedback');
+          const signedIn = document.body.dataset.userSignedIn === 'true';
+          const guestName = document.getElementById('cart-guest-name')?.value?.trim() || '';
+          const guestEmail = document.getElementById('cart-guest-email')?.value?.trim() || '';
+          const shippingAddress = document.getElementById('cart-shipping-addr')?.value?.trim() || '';
+
+          if (!signedIn && !guestEmail) {
+            if (feedback) {
+              feedback.innerHTML =
+                '<div class="alert alert-error">Please enter your email or sign in before placing an order.</div>';
+            }
+            return;
+          }
+
+          checkoutBtn.disabled = true;
+          checkoutBtn.textContent = 'Processing order...';
+          if (feedback) feedback.innerHTML = '';
+
+          try {
+            const resp = await fetch('/api/checkout', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                items: items.map((i) => ({
+                  slug: i.slug,
+                  bagSize: i.bagSize,
+                  grindType: i.grindType,
+                  purchaseType: i.purchaseType,
+                  frequency: i.frequency,
+                  quantity: i.quantity,
+                })),
+                customerName: guestName,
+                email: guestEmail,
+                shippingAddress,
+              }),
+            });
+
+            const data = await resp.json();
+            if (!resp.ok) {
+              if (feedback) {
+                feedback.innerHTML = `<div class="alert alert-error">${data.error || 'Checkout failed.'}</div>`;
+              }
+              return;
+            }
+
+            if (data.mode === 'stripe' && data.checkoutUrl) {
+              window.location.href = data.checkoutUrl;
+              return;
+            }
+
+            // Demo / SQLite order success
+            saveCart([]);
+            if (data.redirectUrl) {
+              window.location.href = data.redirectUrl;
+            } else {
+              if (feedback) {
+                feedback.innerHTML = `<div class="alert alert-success">Order <strong>${data.orderNumber}</strong> confirmed! <a href="/account" style="text-decoration:underline;font-weight:700;">Create an account</a> with this email to view your order history.</div>`;
+              }
+              showToast(`Order ${data.orderNumber} placed!`);
+            }
+          } catch {
+            if (feedback) {
+              feedback.innerHTML =
+                '<div class="alert alert-error">Network error while placing order. Please try again.</div>';
+            }
+          } finally {
+            checkoutBtn.disabled = false;
+            checkoutBtn.textContent = 'Place Order';
+          }
+        });
+
+        renderCart();
+      })();
+    </script>
+  </body>
+</html>

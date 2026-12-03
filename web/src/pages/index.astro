@@ -1,0 +1,597 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ProductCard from '@/components/ProductCard.astro';
+import { formatCad, getActiveRoasts, getDictionary, getSubscriptionPriceCents } from '@/i18n';
+
+const t = getDictionary();
+const activeRoasts = getActiveRoasts();
+---
+
+<BaseLayout title="BurrFect — Specialty Coffee Roasters" activeNav="home">
+  <!-- Cinematic Roaster Hero -->
+  <section class="hero">
+    <div class="hero-bg" aria-hidden="true">
+      <img src="/images/Back_1.jpeg" alt="" />
+      <div class="hero-scrim"></div>
+    </div>
+    <div class="container hero-content">
+      <span class="eyebrow" style="color:#e5a574;">{t.hero.eyebrow}</span>
+      <h1>{t.hero.title}</h1>
+      <p class="hero-subtitle">{t.hero.subtitle}</p>
+      <div class="hero-ctas">
+        <a href="/shop" class="btn btn-primary">{t.hero.primaryCta}</a>
+        <a href="/subscribe" class="btn btn-outline-light">{t.hero.secondaryCta}</a>
+      </div>
+      <div class="hero-trust-row">
+        {t.hero.trustPills.map((pill) => (
+          <span class="hero-trust-pill">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
+              <path d="M20 6L9 17l-5-5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            {pill}
+          </span>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- Certifications Strip -->
+  <section class="cert-strip">
+    <div class="container">
+      <div class="grid-4">
+        {t.home.certifications.map((cert) => (
+          <div class="cert-item">
+            <div class="cert-code">{cert.code}</div>
+            <div class="cert-issuer">{cert.issuer}</div>
+            <p class="cert-detail">{cert.detail}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- Featured Active Signature Roasts -->
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">{t.home.featuredEyebrow}</span>
+          <h2>{t.home.featuredTitle}</h2>
+          <p>{t.home.featuredSubtitle}</p>
+        </div>
+        <a href="/shop" class="btn btn-outline">{t.home.viewAllShop} &rarr;</a>
+      </div>
+
+      <div class="grid-2" style="gap:28px;">
+        {activeRoasts.map((product) => (
+          <ProductCard product={product} />
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- Monthly 340g Subscription Feature Band -->
+  <section class="section section-dark sub-band">
+    <div class="container">
+      <div class="sub-band-grid">
+        <div>
+          <span class="eyebrow">{t.home.subBannerEyebrow}</span>
+          <h2 style="font-size:clamp(2rem,3.6vw,2.9rem);margin-bottom:16px;">{t.home.subBannerTitle}</h2>
+          <p style="color:var(--ink-on-dark-muted);font-size:1.02rem;max-width:540px;margin-bottom:24px;">
+            {t.home.subBannerBody}
+          </p>
+          <ul class="check-list-dark">
+            {t.home.subBannerBullets.map((b) => (
+              <li>
+                <span class="check-dot">&#10003;</span>
+                <span>{b}</span>
+              </li>
+            ))}
+          </ul>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:28px;">
+            <a href="/subscribe" class="btn btn-primary">{t.home.subBannerCta}</a>
+            <a href="/account" class="btn btn-outline-light">Manage in Dashboard</a>
+          </div>
+        </div>
+
+        <div class="sub-preview-card">
+          <div class="sub-preview-head">
+            <span class="badge badge-teal">Most Popular Plan</span>
+            <span style="font-size:0.8rem;color:var(--ink-on-dark-muted);">Free Shipping Over $100</span>
+          </div>
+          <h3 style="font-size:1.65rem;margin-bottom:6px;color:#fff;">Monthly 340g Subscription</h3>
+          <p style="color:var(--ink-on-dark-muted);font-size:0.9rem;margin-bottom:18px;">
+            Freshly roasted single-origin beans tailored to your grind, billed &amp; tracked cleanly in your account.
+          </p>
+          <div class="sub-tier-list">
+            {activeRoasts.map((roast) => (
+              <div class="sub-tier-row">
+                <span>{roast.name} (340g)</span>
+                <strong>{formatCad(getSubscriptionPriceCents(roast, '340g'))} / mo</strong>
+              </div>
+            ))}
+          </div>
+          <a href="/subscribe" class="btn btn-teal" style="width:100%;margin-top:20px;">
+            Start Your 340g Plan &rarr;
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Direct & Ethical Origin Story with Back_2.jpg -->
+  <section class="section">
+    <div class="container">
+      <div class="split-feature">
+        <div class="split-media">
+          <img
+            src="/images/Back_2.jpg"
+            alt="Farmer hands holding freshly harvested ripe red and golden coffee cherries"
+            loading="lazy"
+          />
+          <div class="media-tag">Organic &middot; Fairtrade Harvests</div>
+        </div>
+        <div class="split-copy">
+          <span class="eyebrow">{t.home.originEyebrow}</span>
+          <h2>{t.home.originTitle}</h2>
+          <p>{t.home.originBody}</p>
+          <div class="origin-metrics">
+            <div>
+              <strong>100%</strong>
+              <span>Traceable Seasonal Lots</span>
+            </div>
+            <div>
+              <strong>5–7 Days</strong>
+              <span>Optimal Degassing Window</span>
+            </div>
+            <div>
+              <strong>$100+</strong>
+              <span>Free Canadian Shipping</span>
+            </div>
+          </div>
+          <a href="/about" class="btn btn-outline">{t.home.storyCta}</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Craft & Burr Precision Section with Back_3.jpg + Grinders_Opener -->
+  <section class="section section-oat">
+    <div class="container">
+      <div class="split-feature split-reverse">
+        <div class="split-copy">
+          <span class="eyebrow">{t.home.craftEyebrow}</span>
+          <h2>{t.home.craftTitle}</h2>
+          <p>{t.home.craftBody}</p>
+          <div class="burr-mini-gallery">
+            <div class="burr-mini-card">
+              <img src="/images/Grinders_Opener-900x560.jpg" alt="Hand-sketched flat and conical grinder burrs" loading="lazy" />
+              <span>Flat &amp; Conical Burr Geometry</span>
+            </div>
+            <div class="burr-mini-card">
+              <img src="/images/Compak+K10+Burrs.jpg" alt="Precision machined steel grinder burrs" loading="lazy" />
+              <span>Machined Extraction Uniformity</span>
+            </div>
+          </div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px;">
+            <a href="/brew-guides" class="btn btn-dark">{t.home.craftCta}</a>
+            <a href="/shop/flat-burr-grinder-gear" class="btn btn-outline">Explore Grinder Gear</a>
+          </div>
+        </div>
+        <div class="split-media">
+          <img
+            src="/images/Back_3.jpg"
+            alt="Freshly pulled espresso with golden crema beside roasted beans and an open book"
+            loading="lazy"
+          />
+          <div class="media-tag">Dialed-In Extraction</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Seasonal Roast List Newsletter -->
+  <section class="section">
+    <div class="container">
+      <div class="newsletter-box">
+        <div>
+          <span class="eyebrow">Seasonal Micro-Lot Alerts</span>
+          <h2 style="font-size:clamp(1.6rem,2.6vw,2.2rem);margin-bottom:8px;">{t.home.newsletterTitle}</h2>
+          <p style="color:var(--ink-secondary);margin:0;">{t.home.newsletterSubtitle}</p>
+        </div>
+        <form id="home-newsletter-form" class="newsletter-form">
+          <input
+            type="email"
+            id="home-newsletter-email"
+            class="input"
+            placeholder={t.home.newsletterPlaceholder}
+            required
+            aria-label="Email address"
+          />
+          <button type="submit" class="btn btn-primary">{t.home.newsletterCta}</button>
+          <div id="home-newsletter-msg" style="grid-column:1 / -1;"></div>
+        </form>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<script is:inline>
+  document.getElementById('home-newsletter-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const emailInput = document.getElementById('home-newsletter-email');
+    const msgEl = document.getElementById('home-newsletter-msg');
+    if (!emailInput || !msgEl) return;
+
+    msgEl.innerHTML = '';
+    try {
+      const resp = await fetch('/api/newsletter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailInput.value.trim(), interest: 'seasonal-drops' }),
+      });
+      const data = await resp.json();
+      if (resp.ok) {
+        msgEl.innerHTML = `<div class="alert alert-success" style="margin:8px 0 0;">${data.message}</div>`;
+        emailInput.value = '';
+      } else {
+        msgEl.innerHTML = `<div class="alert alert-error" style="margin:8px 0 0;">${data.error}</div>`;
+      }
+    } catch {
+      msgEl.innerHTML = `<div class="alert alert-error" style="margin:8px 0 0;">Could not subscribe right now.</div>`;
+    }
+  });
+</script>
+
+<style>
+  .hero {
+    position: relative;
+    min-height: 600px;
+    display: flex;
+    align-items: center;
+    padding: 96px 0 88px;
+    color: var(--ink-on-dark);
+    overflow: hidden;
+    background: var(--bg-espresso);
+  }
+
+  .hero-bg {
+    position: absolute;
+    inset: 0;
+  }
+
+  .hero-bg img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 45%;
+    transform: scale(1.02);
+  }
+
+  .hero-scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      95deg,
+      rgba(18, 13, 10, 0.9) 0%,
+      rgba(23, 17, 13, 0.74) 52%,
+      rgba(23, 17, 13, 0.42) 100%
+    );
+  }
+
+  .hero-content {
+    position: relative;
+    z-index: 2;
+    max-width: 1200px;
+  }
+
+  .hero h1 {
+    font-size: clamp(2.5rem, 5.2vw, 4.1rem);
+    max-width: 720px;
+    color: #fff;
+    margin-bottom: 18px;
+  }
+
+  .hero-subtitle {
+    font-size: clamp(1.04rem, 1.5vw, 1.2rem);
+    color: #e2d8cc;
+    max-width: 590px;
+    margin-bottom: 30px;
+  }
+
+  .hero-ctas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 36px;
+  }
+
+  .hero-trust-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    padding-top: 22px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    max-width: 720px;
+  }
+
+  .hero-trust-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #efe7dc;
+  }
+
+  .hero-trust-pill svg {
+    color: #e2a273;
+  }
+
+  .cert-strip {
+    background: var(--bg-oat);
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 32px 0;
+  }
+
+  .cert-item {
+    background: rgba(255, 255, 255, 0.75);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 18px 20px;
+  }
+
+  .cert-code {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+
+  .cert-issuer {
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent-teal);
+    margin: 2px 0 6px;
+  }
+
+  .cert-detail {
+    font-size: 0.84rem;
+    color: var(--ink-secondary);
+    margin: 0;
+    line-height: 1.45;
+  }
+
+  .sub-band {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .sub-band::before {
+    content: '';
+    position: absolute;
+    left: -60px;
+    bottom: -60px;
+    width: 340px;
+    height: 340px;
+    background: url('/images/logo-icon.svg') no-repeat center / contain;
+    filter: invert(1);
+    opacity: 0.04;
+    pointer-events: none;
+  }
+
+  .sub-band-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 48px;
+    align-items: center;
+  }
+
+  .check-list-dark {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .check-list-dark li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #efe7dc;
+    font-weight: 500;
+  }
+
+  .check-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: rgba(0, 139, 139, 0.25);
+    color: #66d1d1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.78rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .sub-preview-card {
+    background: var(--bg-espresso-soft);
+    border: 1px solid var(--border-dark);
+    border-radius: var(--radius-lg);
+    padding: 28px;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .sub-preview-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+
+  .sub-tier-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .sub-tier-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 14px;
+    border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 0.9rem;
+    color: #f3ece3;
+  }
+
+  .sub-tier-row strong {
+    color: #e5a574;
+    white-space: nowrap;
+  }
+
+  .split-feature {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 52px;
+    align-items: center;
+  }
+
+  .split-media {
+    position: relative;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    box-shadow: var(--shadow-md);
+    aspect-ratio: 4 / 3;
+  }
+
+  .split-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .media-tag {
+    position: absolute;
+    bottom: 16px;
+    left: 16px;
+    background: rgba(23, 18, 14, 0.82);
+    color: #f7f2ea;
+    padding: 7px 14px;
+    border-radius: var(--radius-pill);
+    font-size: 0.78rem;
+    font-weight: 600;
+    backdrop-filter: blur(6px);
+  }
+
+  .split-copy h2 {
+    font-size: clamp(1.9rem, 3.2vw, 2.65rem);
+    margin-bottom: 14px;
+  }
+
+  .split-copy p {
+    color: var(--ink-secondary);
+    font-size: 1.02rem;
+    margin-bottom: 24px;
+  }
+
+  .origin-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 26px;
+    padding: 18px 0;
+    border-top: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .origin-metrics strong {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    color: var(--ink-primary);
+  }
+
+  .origin-metrics span {
+    font-size: 0.8rem;
+    color: var(--ink-secondary);
+  }
+
+  .burr-mini-gallery {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .burr-mini-card {
+    background: #fff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .burr-mini-card img {
+    width: 100%;
+    height: 108px;
+    object-fit: contain;
+    border-radius: 8px;
+    background: #fff;
+  }
+
+  .burr-mini-card span {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--ink-secondary);
+    text-align: center;
+  }
+
+  .newsletter-box {
+    background: var(--bg-oat);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 36px 40px;
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 32px;
+    align-items: center;
+  }
+
+  .newsletter-form {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+    align-items: start;
+  }
+
+  @media (max-width: 900px) {
+    .sub-band-grid,
+    .split-feature,
+    .newsletter-box {
+      grid-template-columns: 1fr;
+    }
+
+    .split-reverse .split-media {
+      order: -1;
+    }
+
+    .newsletter-form {
+      grid-template-columns: 1fr;
+    }
+
+    .newsletter-box {
+      padding: 28px 22px;
+    }
+  }
+</style>

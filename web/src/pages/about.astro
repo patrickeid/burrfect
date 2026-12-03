@@ -1,0 +1,240 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { getDictionary } from '@/i18n';
+
+const t = getDictionary();
+---
+
+<BaseLayout title="Our Story & FAQ" description={t.about.subtitle} activeNav="about">
+  <section class="page-banner">
+    <div class="container">
+      <span class="eyebrow" style="color:#e5a574;">{t.about.eyebrow}</span>
+      <h1>{t.about.title}</h1>
+      <p>{t.about.subtitle}</p>
+    </div>
+  </section>
+
+  <!-- Story Editorial -->
+  <section class="section">
+    <div class="container">
+      <div class="about-grid">
+        <div>
+          <span class="eyebrow">Small-Batch Canadian Roastery</span>
+          <h2 style="font-size:clamp(1.9rem,3.2vw,2.6rem);margin-bottom:18px;">{t.about.storyHeading}</h2>
+          {t.about.storyParagraphs.map((para) => (
+            <p style="color:var(--ink-secondary);font-size:1.02rem;line-height:1.75;">{para}</p>
+          ))}
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px;">
+            <a href="/shop" class="btn btn-primary">Shop Signature Roasts</a>
+            <a href="/subscribe" class="btn btn-outline">Build a 340g Subscription</a>
+          </div>
+        </div>
+        <div class="about-collage">
+          <img
+            src="/images/Back_1.jpeg"
+            alt="Freshly roasted coffee beans cooling in BurrFect drum roaster tray"
+            class="collage-main"
+          />
+          <div class="collage-sub-row">
+            <img src="/images/Back_2.jpg" alt="Hand-picked ripe coffee cherries" />
+            <img src="/images/Back_3.jpg" alt="Rich espresso crema with roasted beans" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Burr Philosophy Band -->
+  <section class="section section-oat">
+    <div class="container">
+      <div class="about-grid" style="align-items:center;">
+        <div class="burr-showcase-box">
+          <img src="/images/Grinders_Opener-900x560.jpg" alt="Sketch of flat and conical grinder burrs" />
+          <div class="burr-showcase-strip">
+            <img src="/images/Compak+K10+Burrs.jpg" alt="Conical steel burr set" />
+            <img src="/images/C0004M135.jpg" alt="Flat machined steel burr" />
+          </div>
+        </div>
+        <div>
+          <span class="eyebrow">Grind Science &amp; Emblem</span>
+          <h2 style="font-size:clamp(1.9rem,3vw,2.5rem);margin-bottom:14px;">{t.about.burrHeading}</h2>
+          <p style="color:var(--ink-secondary);font-size:1.02rem;line-height:1.75;margin-bottom:24px;">
+            {t.about.burrBody}
+          </p>
+          <div class="grid-2" style="gap:14px;">
+            {t.home.certifications.map((c) => (
+              <div class="cert-mini">
+                <strong>{c.code}</strong>
+                <span>{c.issuer}</span>
+                <p>{c.detail}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ Section -->
+  <section class="section" id="faq">
+    <div class="container" style="max-width:860px;">
+      <div style="text-align:center;margin-bottom:36px;">
+        <span class="eyebrow">Support &amp; Shipping</span>
+        <h2 style="font-size:clamp(1.9rem,3vw,2.5rem);">{t.about.faqHeading}</h2>
+      </div>
+
+      <div class="faq-list">
+        {t.faqs.map((item, idx) => (
+          <details class="faq-item" open={idx === 0}>
+            <summary>{item.question}</summary>
+            <p>{item.answer}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .about-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+    align-items: start;
+  }
+
+  .about-collage {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .collage-main {
+    width: 100%;
+    height: 300px;
+    object-fit: cover;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+  }
+
+  .collage-sub-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .collage-sub-row img {
+    width: 100%;
+    height: 160px;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .burr-showcase-box {
+    background: #fff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .burr-showcase-box > img {
+    width: 100%;
+    border-radius: var(--radius-md);
+    margin-bottom: 14px;
+  }
+
+  .burr-showcase-strip {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .burr-showcase-strip img {
+    width: 100%;
+    height: 130px;
+    object-fit: contain;
+    background: #fff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 8px;
+  }
+
+  .cert-mini {
+    background: #fff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+  }
+
+  .cert-mini strong {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+  }
+
+  .cert-mini span {
+    display: block;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--accent-teal);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 6px;
+  }
+
+  .cert-mini p {
+    font-size: 0.82rem;
+    color: var(--ink-secondary);
+    margin: 0;
+  }
+
+  .faq-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .faq-item {
+    background: #fff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 18px 22px;
+  }
+
+  .faq-item summary {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .faq-item summary::after {
+    content: '+';
+    font-family: var(--font-sans);
+    font-size: 1.3rem;
+    color: var(--accent-copper);
+    font-weight: 500;
+  }
+
+  .faq-item[open] summary::after {
+    content: '−';
+  }
+
+  .faq-item p {
+    color: var(--ink-secondary);
+    margin: 12px 0 0;
+    font-size: 0.95rem;
+  }
+
+  @media (max-width: 860px) {
+    .about-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

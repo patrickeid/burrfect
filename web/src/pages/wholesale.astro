@@ -1,0 +1,213 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { getDictionary } from '@/i18n';
+
+const t = getDictionary();
+---
+
+<BaseLayout title="Wholesale & Cafes" description={t.wholesale.subtitle} activeNav="wholesale">
+  <section class="page-banner">
+    <div class="container">
+      <span class="eyebrow" style="color:#e5a574;">{t.wholesale.eyebrow}</span>
+      <h1>{t.wholesale.title}</h1>
+      <p>{t.wholesale.subtitle}</p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:52px;">
+    <div class="container">
+      <div class="ws-grid">
+        <div>
+          <span class="eyebrow">Partner Program</span>
+          <h2 style="font-size:clamp(1.8rem,3vw,2.45rem);margin-bottom:16px;">
+            Built for Cafes, Restaurants &amp; Offices
+          </h2>
+          <p style="color:var(--ink-secondary);font-size:1rem;margin-bottom:24px;">
+            Whether you are opening your first espresso bar or upgrading an established workplace coffee program, we deliver fresh small-batch roasts alongside practical extraction &amp; equipment support.
+          </p>
+
+          <ul class="ws-list">
+            {t.wholesale.benefits.map((b) => (
+              <li>
+                <span class="ws-check">&#10003;</span>
+                <span>{b}</span>
+              </li>
+            ))}
+          </ul>
+
+          <div class="ws-media-pair">
+            <img src="/images/Back_1.jpeg" alt="Small-batch roastery production" />
+            <img src="/images/Compak+K10+Burrs.jpg" alt="Commercial machined burr support" style="object-fit:contain;background:#fff;padding:12px;" />
+          </div>
+        </div>
+
+        <div class="ws-form-card" id="inquiry">
+          <h2 style="font-size:1.6rem;margin-bottom:6px;">{t.wholesale.formTitle}</h2>
+          <p style="color:var(--ink-secondary);font-size:0.9rem;margin-bottom:20px;">
+            Tell us about your space, weekly volume, or grinder needs — we'll get back to you within 1 business day.
+          </p>
+
+          <div id="ws-feedback"></div>
+
+          <form id="ws-form">
+            <div class="form-group">
+              <label for="ws-business">Cafe / Business Name</label>
+              <input id="ws-business" type="text" class="input" placeholder="e.g. Atelier Café" required />
+            </div>
+            <div class="grid-2" style="gap:12px;">
+              <div class="form-group">
+                <label for="ws-contact">Your Name</label>
+                <input id="ws-contact" type="text" class="input" placeholder="Full name" required />
+              </div>
+              <div class="form-group">
+                <label for="ws-email">Work Email</label>
+                <input id="ws-email" type="email" class="input" placeholder="you@cafe.ca" required />
+              </div>
+            </div>
+            <div class="grid-2" style="gap:12px;">
+              <div class="form-group">
+                <label for="ws-phone">Phone (optional)</label>
+                <input id="ws-phone" type="tel" class="input" placeholder="(514) 555-0192" />
+              </div>
+              <div class="form-group">
+                <label for="ws-type">Program Type</label>
+                <select id="ws-type" class="input">
+                  <option value="cafe">Cafe / Espresso Bar</option>
+                  <option value="restaurant">Restaurant / Hospitality</option>
+                  <option value="office">Office Coffee Program</option>
+                  <option value="equipment">Grinder / Burr Equipment</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="ws-volume">Estimated Weekly Volume</label>
+              <select id="ws-volume" class="input">
+                <option value="5-15lb">5 – 15 lb / week</option>
+                <option value="15-40lb">15 – 40 lb / week</option>
+                <option value="40lb+">40+ lb / week</option>
+                <option value="equipment-only">Equipment / Grinder Consultation</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="ws-message">Tell us about your coffee program</label>
+              <textarea
+                id="ws-message"
+                class="input"
+                rows="4"
+                placeholder="Opening timeline, espresso/filter menu goals, grinder needs..."
+              ></textarea>
+            </div>
+            <button type="submit" id="ws-submit-btn" class="btn btn-primary" style="width:100%;">
+              {t.wholesale.submitCta}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<script is:inline>
+  document.getElementById('ws-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('ws-submit-btn');
+    const fb = document.getElementById('ws-feedback');
+    if (btn) btn.disabled = true;
+    if (fb) fb.innerHTML = '';
+
+    try {
+      const resp = await fetch('/api/wholesale', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          businessName: document.getElementById('ws-business')?.value.trim(),
+          contactName: document.getElementById('ws-contact')?.value.trim(),
+          email: document.getElementById('ws-email')?.value.trim(),
+          phone: document.getElementById('ws-phone')?.value.trim(),
+          businessType: document.getElementById('ws-type')?.value,
+          weeklyVolume: document.getElementById('ws-volume')?.value,
+          message: document.getElementById('ws-message')?.value.trim(),
+        }),
+      });
+      const data = await resp.json();
+      if (resp.ok) {
+        if (fb) fb.innerHTML = `<div class="alert alert-success">${data.message}</div>`;
+        e.target.reset();
+      } else if (fb) {
+        fb.innerHTML = `<div class="alert alert-error">${data.error}</div>`;
+      }
+    } catch {
+      if (fb) fb.innerHTML = '<div class="alert alert-error">Could not submit inquiry right now.</div>';
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+</script>
+
+<style>
+  .ws-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+    align-items: start;
+  }
+
+  .ws-list {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .ws-list li {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    font-size: 0.96rem;
+    color: var(--ink-primary);
+  }
+
+  .ws-check {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--accent-teal-soft);
+    color: var(--accent-teal);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.8rem;
+    flex-shrink: 0;
+  }
+
+  .ws-media-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .ws-media-pair img {
+    width: 100%;
+    height: 170px;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .ws-form-card {
+    background: #fff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 30px;
+    box-shadow: var(--shadow-md);
+  }
+
+  @media (max-width: 860px) {
+    .ws-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

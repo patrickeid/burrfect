@@ -1,0 +1,792 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { formatCad, getDictionary } from '@/i18n';
+import { getSessionUser } from '@/lib/auth';
+import { getDb, type OrderItemRow, type OrderRow, type SubscriptionRow } from '@/lib/db';
+
+const t = getDictionary();
+const user = await getSessionUser(Astro.cookies);
+const recentOrderParam = Astro.url.searchParams.get('order');
+
+const GRIND_LABELS: Record<string, string> = {
+  'whole-bean': 'Whole Bean',
+  espresso: 'Espresso',
+  pourover: 'Pour-Over / V60',
+  drip: 'Drip',
+  'french-press': 'French Press',
+};
+
+const FREQ_LABELS: Record<string, string> = {
+  monthly: 'Monthly',
+  biweekly: 'Every 2 Weeks',
+  weekly: 'Weekly',
+};
+
+let subscriptions: SubscriptionRow[] = [];
+let orders: Array<OrderRow & { items: OrderItemRow[] }> = [];
+let cumulativeSpendCents = 0;
+let activeMonthly340Count = 0;
+let totalBagsCount = 0;
+
+if (user) {
+  const db = await getDb();
+  const subsRes = await db.execute({
+    sql: "SELECT * FROM subscriptions WHERE user_id = ? ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'paused' THEN 1 ELSE 2 END, created_at DESC",
+    args: [user.id],
+  });
+  subscriptions = subsRes.rows.map((r) => ({
+    id: Number(r.id),
+    user_id: Number(r.user_id),
+    product_slug: String(r.product_slug),
+    product_name: String(r.product_name),
+    bag_size: String(r.bag_size),
+    grind_type: String(r.grind_type),
+    frequency: String(r.frequency),
+    bags_per_delivery: Number(r.bags_per_delivery),
+    unit_price_cents: Number(r.unit_price_cents),
+    status: String(r.status),
+    next_roast_date: String(r.next_roast_date),
+    created_at: String(r.created_at),
+    updated_at: String(r.updated_at),
+  }));
+
+  const ordersRes = await db.execute({
+    sql: 'SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC, id DESC',
+    args: [user.id],
+  });
+
+  const rawOrders: OrderRow[] = ordersRes.rows.map((r) => ({
+    id: Number(r.id),
+    order_number: String(r.order_number),
+    user_id: r.user_id !== null ? Number(r.user_id) : null,
+    customer_email: String(r.customer_email),
+    customer_name: String(r.customer_name),
+    shipping_address: String(r.shipping_address),
+    order_type: String(r.order_type),
+    payment_mode: String(r.payment_mode),
+    stripe_session_id: r.stripe_session_id !== null ? String(r.stripe_session_id) : null,
+    status: String(r.status),
+    subtotal_cents: Number(r.subtotal_cents),
+    shipping_cents: Number(r.shipping_cents),
+    total_cents: Number(r.total_cents),
+    created_at: String(r.created_at),
+  }));
+
+  orders = await Promise.all(
+    rawOrders.map(async (ord) => {
+      const itemsRes = await db.execute({
+        sql: 'SELECT * FROM order_items WHERE order_id = ? ORDER BY id ASC',
+        args: [ord.id],
+      });
+      const items: OrderItemRow[] = itemsRes.rows.map((it) => ({
+        id: Number(it.id),
+        order_id: Number(it.order_id),
+        product_slug: String(it.product_slug),
+        product_name: String(it.product_name),
+        bag_size: String(it.bag_size),
+        grind_type: String(it.grind_type),
+        purchase_type: String(it.purchase_type),
+        frequency: it.frequency !== null ? String(it.frequency) : null,
+        quantity: Number(it.quantity),
+        unit_price_cents: Number(it.unit_price_cents),
+        line_total_cents: Number(it.line_total_cents),
+      }));
+      cumulativeSpendCents += ord.total_cents;
+      for (const item of items) {
+        totalBagsCount += item.quantity;
+      }
+      return { ...ord, items };
+    })
+  );
+
+  activeMonthly340Count = subscriptions.filter(
+    (s) => s.status === 'active' && s.bag_size === '340g' && s.frequency === 'monthly'
+  ).length;
+}
+---
+
+<BaseLayout title="Account Dashboard" description={t.account.guestSubtitle} activeNav="account">
+  <section class="page-banner">
+    <div class="container banner-flex">
+      <div>
+        <span class="eyebrow" style="color:#e5a574;">{t.account.eyebrow}</span>
+        <h1>{user ? `Welcome back, ${user.firstName}` : t.account.title}</h1>
+        <p>
+          {user
+            ? `${user.email} · Manage your active monthly 340g subscriptions, past orders, and lifetime coffee spend.`
+            : t.account.guestSubtitle}
+        </p>
+      </div>
+      {user && (
+        <button type="button" id="signout-btn" class="btn btn-outline-light">
+          {t.account.signOutBtn}
+        </button>
+      )}
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:44px;">
+    <div class="container">
+      {!user ? (
+        <div class="auth-layout">
+          <div class="auth-card">
+            <div class="auth-tabs" role="tablist">
+              <button type="button" class="auth-tab active" data-tab="login">{t.account.signInTab}</button>
+              <button type="button" class="auth-tab" data-tab="register">{t.account.registerTab}</button>
+            </div>
+
+            <div id="auth-feedback"></div>
+
+            <!-- Login Form -->
+            <form id="login-form" class="auth-form">
+              <div class="form-group">
+                <label for="login-email">Email Address</label>
+                <input id="login-email" type="email" class="input" placeholder="you@example.com" required autocomplete="email" />
+              </div>
+              <div class="form-group">
+                <label for="login-password">Password</label>
+                <input id="login-password" type="password" class="input" placeholder="Enter your password" required autocomplete="current-password" />
+              </div>
+              <button type="submit" class="btn btn-primary" style="width:100%;">Sign In to Dashboard</button>
+            </form>
+
+            <!-- Register Form -->
+            <form id="register-form" class="auth-form" style="display:none;">
+              <div class="grid-2" style="gap:12px;">
+                <div class="form-group">
+                  <label for="reg-first">First Name</label>
+                  <input id="reg-first" type="text" class="input" placeholder="First name" required autocomplete="given-name" />
+                </div>
+                <div class="form-group">
+                  <label for="reg-last">Last Name</label>
+                  <input id="reg-last" type="text" class="input" placeholder="Last name" required autocomplete="family-name" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="reg-email">Email Address</label>
+                <input id="reg-email" type="email" class="input" placeholder="you@example.com" required autocomplete="email" />
+              </div>
+              <div class="form-group">
+                <label for="reg-phone">Phone (optional)</label>
+                <input id="reg-phone" type="tel" class="input" placeholder="(514) 555-0199" autocomplete="tel" />
+              </div>
+              <div class="form-group">
+                <label for="reg-password">Password (min 6 characters)</label>
+                <input id="reg-password" type="password" class="input" minlength="6" required autocomplete="new-password" />
+              </div>
+              <button type="submit" class="btn btn-primary" style="width:100%;">Create BurrFect Account</button>
+            </form>
+          </div>
+
+          <aside class="demo-callout-card">
+            <span class="badge badge-teal" style="margin-bottom:12px;">Instant Demo Access</span>
+            <h2 style="font-size:1.65rem;margin-bottom:10px;">{t.account.demoBannerTitle}</h2>
+            <p style="color:var(--ink-secondary);margin-bottom:18px;">{t.account.demoBannerBody}</p>
+            <div class="demo-creds-box">
+              <div><span>Email:</span> <code>demo@burrfect.ca</code></div>
+              <div><span>Password:</span> <code>coffee123</code></div>
+            </div>
+            <button type="button" id="fill-demo-btn" class="btn btn-dark" style="width:100%;margin-top:16px;">
+              {t.account.demoFillBtn} &rarr;
+            </button>
+          </aside>
+        </div>
+      ) : (
+        <div class="dashboard-wrap">
+          {recentOrderParam && (
+            <div class="alert alert-success" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+              <span>
+                Order <strong>{recentOrderParam}</strong> confirmed and saved to your BurrFect account! Your subscriptions and cumulative spending have been updated below.
+              </span>
+              <a href="/shop" class="btn btn-sm btn-outline">Keep Browsing</a>
+            </div>
+          )}
+
+          <!-- Prominent KPI Summary Strip -->
+          <div class="grid-4" style="margin-bottom:40px;">
+            <div class="kpi-card kpi-highlight">
+              <span class="kpi-label">{t.account.stats.cumulativeSpend}</span>
+              <strong class="kpi-value">{formatCad(cumulativeSpendCents)}</strong>
+              <span class="kpi-sub">Lifetime CAD spend across all orders</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">{t.account.stats.activeMonthlySubs}</span>
+              <strong class="kpi-value">{activeMonthly340Count}</strong>
+              <span class="kpi-sub">Active recurring 340g monthly plans</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">{t.account.stats.totalOrders}</span>
+              <strong class="kpi-value">{orders.length}</strong>
+              <span class="kpi-sub">Paid &amp; fulfilled roastery orders</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">{t.account.stats.totalBags}</span>
+              <strong class="kpi-value">{totalBagsCount}</strong>
+              <span class="kpi-sub">Freshly roasted bags ordered</span>
+            </div>
+          </div>
+
+          <!-- Active Monthly 340g Subscriptions -->
+          <div class="dash-section">
+            <div class="dash-section-head">
+              <div>
+                <span class="eyebrow">Recurring Deliveries</span>
+                <h2>{t.account.subsSectionTitle}</h2>
+              </div>
+              <a href="/subscribe" class="btn btn-primary btn-sm">+ Add 340g Subscription</a>
+            </div>
+
+            <div id="sub-action-feedback"></div>
+
+            {subscriptions.length === 0 ? (
+              <div class="empty-box">
+                <p>{t.account.subsEmpty}</p>
+                <a href="/subscribe" class="btn btn-primary btn-sm">Build a Monthly 340g Plan</a>
+              </div>
+            ) : (
+              <div class="grid-2">
+                {subscriptions.map((sub) => {
+                  const statusClass =
+                    sub.status === 'active'
+                      ? 'badge-success'
+                      : sub.status === 'paused'
+                        ? 'badge-amber'
+                        : 'badge-danger';
+                  return (
+                    <article class="sub-card" data-sub-id={sub.id}>
+                      <div class="sub-card-top">
+                        <div>
+                          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                            <span class={`badge ${statusClass}`}>{sub.status.toUpperCase()}</span>
+                            <span class="badge badge-teal">{FREQ_LABELS[sub.frequency] ?? sub.frequency} · {sub.bag_size}</span>
+                          </div>
+                          <h3>{sub.product_name}</h3>
+                        </div>
+                        <div class="sub-card-price">
+                          <strong>{formatCad(sub.unit_price_cents * sub.bags_per_delivery)}</strong>
+                          <span>/ delivery</span>
+                        </div>
+                      </div>
+
+                      <div class="sub-card-meta">
+                        <div><span>Bags</span><strong>{sub.bags_per_delivery} × {sub.bag_size}</strong></div>
+                        <div><span>Grind</span><strong>{GRIND_LABELS[sub.grind_type] ?? sub.grind_type}</strong></div>
+                        <div><span>Next Roast</span><strong>{sub.status === 'active' ? sub.next_roast_date : '—'}</strong></div>
+                      </div>
+
+                      {sub.status !== 'cancelled' && (
+                        <div class="sub-card-actions">
+                          {sub.status === 'active' ? (
+                            <button
+                              type="button"
+                              class="btn btn-outline btn-sm js-sub-action"
+                              data-id={sub.id}
+                              data-status="paused"
+                            >
+                              {t.account.subActions.pause}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              class="btn btn-teal btn-sm js-sub-action"
+                              data-id={sub.id}
+                              data-status="active"
+                            >
+                              {t.account.subActions.resume}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            class="btn btn-outline btn-sm js-sub-action"
+                            style="color:var(--status-danger);"
+                            data-id={sub.id}
+                            data-status="cancelled"
+                          >
+                            {t.account.subActions.cancel}
+                          </button>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <!-- Past Order History -->
+          <div class="dash-section" style="margin-top:48px;">
+            <div class="dash-section-head">
+              <div>
+                <span class="eyebrow">Purchase Ledger</span>
+                <h2>{t.account.ordersSectionTitle}</h2>
+              </div>
+              <a href="/shop" class="btn btn-outline btn-sm">Place New Order</a>
+            </div>
+
+            {orders.length === 0 ? (
+              <div class="empty-box">
+                <p>{t.account.ordersEmpty}</p>
+                <a href="/shop" class="btn btn-primary btn-sm">Shop Signature Roasts</a>
+              </div>
+            ) : (
+              <div class="orders-list">
+                {orders.map((order) => (
+                  <article class="order-card">
+                    <div class="order-card-head">
+                      <div>
+                        <strong class="order-num">{order.order_number}</strong>
+                        <span class="order-date">{order.created_at.slice(0, 10)}</span>
+                        <span class="badge badge-dark">{order.order_type.replace('_', ' ')}</span>
+                        <span class="badge badge-success">{order.status}</span>
+                      </div>
+                      <div class="order-total-col">
+                        <strong>{formatCad(order.total_cents)}</strong>
+                        <span>{order.shipping_cents === 0 ? 'Free Shipping' : `Shipping ${formatCad(order.shipping_cents)}`} &middot; {order.payment_mode === 'stripe' ? 'Stripe' : 'Demo Order'}</span>
+                      </div>
+                    </div>
+
+                    <ul class="order-items-ul">
+                      {order.items.map((item) => (
+                        <li>
+                          <span>
+                            <strong>{item.quantity}×</strong> {item.product_name} ({item.bag_size},{' '}
+                            {GRIND_LABELS[item.grind_type] ?? item.grind_type}
+                            {item.purchase_type === 'subscription' ? ` · ${FREQ_LABELS[item.frequency ?? 'monthly']} Sub` : ''})
+                          </span>
+                          <span>{formatCad(item.line_total_cents)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  </section>
+</BaseLayout>
+
+<script is:inline>
+  (() => {
+    // Auth Tabs
+    const tabs = document.querySelectorAll('.auth-tab');
+    const loginForm = document.getElementById('login-form');
+    const regForm = document.getElementById('register-form');
+    const feedback = document.getElementById('auth-feedback');
+
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const mode = tab.getAttribute('data-tab');
+        tabs.forEach((t) => t.classList.toggle('active', t === tab));
+        if (loginForm) loginForm.style.display = mode === 'login' ? '' : 'none';
+        if (regForm) regForm.style.display = mode === 'register' ? '' : 'none';
+        if (feedback) feedback.innerHTML = '';
+      });
+    });
+
+    // Demo Credentials Auto-Fill + Submit
+    document.getElementById('fill-demo-btn')?.addEventListener('click', () => {
+      const emailEl = document.getElementById('login-email');
+      const passEl = document.getElementById('login-password');
+      if (emailEl && passEl) {
+        emailEl.value = 'demo@burrfect.ca';
+        passEl.value = 'coffee123';
+        tabs.forEach((t) => t.classList.toggle('active', t.getAttribute('data-tab') === 'login'));
+        if (loginForm) loginForm.style.display = '';
+        if (regForm) regForm.style.display = 'none';
+        loginForm?.requestSubmit();
+      }
+    });
+
+    // Sign In
+    loginForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (feedback) feedback.innerHTML = '';
+      const email = document.getElementById('login-email')?.value.trim();
+      const password = document.getElementById('login-password')?.value;
+
+      const resp = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await resp.json();
+      if (resp.ok) {
+        window.location.href = '/account';
+      } else if (feedback) {
+        feedback.innerHTML = `<div class="alert alert-error">${data.error}</div>`;
+      }
+    });
+
+    // Register
+    regForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (feedback) feedback.innerHTML = '';
+      const payload = {
+        firstName: document.getElementById('reg-first')?.value.trim(),
+        lastName: document.getElementById('reg-last')?.value.trim(),
+        email: document.getElementById('reg-email')?.value.trim(),
+        phone: document.getElementById('reg-phone')?.value.trim(),
+        password: document.getElementById('reg-password')?.value,
+      };
+      const resp = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await resp.json();
+      if (resp.ok) {
+        window.location.href = '/account';
+      } else if (feedback) {
+        feedback.innerHTML = `<div class="alert alert-error">${data.error}</div>`;
+      }
+    });
+
+    // Sign Out
+    const signoutBtn = document.getElementById('signout-btn');
+    signoutBtn?.addEventListener('click', async () => {
+      signoutBtn.disabled = true;
+      signoutBtn.textContent = 'Signing out...';
+      try {
+        const resp = await fetch('/api/auth/logout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        });
+        if (resp.ok) {
+          window.location.href = '/account';
+          return;
+        }
+      } catch {
+        // Fall through to restore button
+      }
+      signoutBtn.disabled = false;
+      signoutBtn.textContent = 'Sign Out';
+    });
+
+    // Subscription Status Actions (Pause / Resume / Cancel)
+    document.querySelectorAll('.js-sub-action').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-id');
+        const status = btn.getAttribute('data-status');
+        const fb = document.getElementById('sub-action-feedback');
+        btn.disabled = true;
+
+        try {
+          const resp = await fetch(`/api/subscriptions/${id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status }),
+          });
+          const data = await resp.json();
+          if (resp.ok) {
+            window.location.reload();
+          } else if (fb) {
+            fb.innerHTML = `<div class="alert alert-error">${data.error}</div>`;
+            btn.disabled = false;
+          }
+        } catch {
+          if (fb) fb.innerHTML = '<div class="alert alert-error">Could not update subscription.</div>';
+          btn.disabled = false;
+        }
+      });
+    });
+  })();
+</script>
+
+<style>
+  .banner-flex {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .auth-layout {
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 32px;
+    align-items: start;
+    max-width: 960px;
+    margin: 0 auto;
+  }
+
+  .auth-card {
+    background: #fff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 28px;
+    box-shadow: var(--shadow-md);
+  }
+
+  .auth-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    background: var(--bg-oat);
+    padding: 5px;
+    border-radius: var(--radius-pill);
+    margin-bottom: 22px;
+  }
+
+  .auth-tab {
+    border: none;
+    background: transparent;
+    padding: 10px 16px;
+    border-radius: var(--radius-pill);
+    font-family: var(--font-sans);
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: var(--ink-secondary);
+    cursor: pointer;
+  }
+
+  .auth-tab.active {
+    background: #fff;
+    color: var(--ink-primary);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .demo-callout-card {
+    background: var(--bg-oat);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 28px;
+  }
+
+  .demo-creds-box {
+    background: #fff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.9rem;
+  }
+
+  .demo-creds-box code {
+    font-weight: 700;
+    color: var(--accent-teal);
+  }
+
+  .kpi-card {
+    background: #fff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 22px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .kpi-highlight {
+    background: linear-gradient(145deg, #1b1511 0%, #2a2019 100%);
+    color: #fff;
+    border-color: #2e241d;
+  }
+
+  .kpi-label {
+    display: block;
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    font-weight: 700;
+    color: var(--ink-muted);
+    margin-bottom: 8px;
+  }
+
+  .kpi-highlight .kpi-label {
+    color: #e5a574;
+  }
+
+  .kpi-value {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 2.15rem;
+    line-height: 1.1;
+    margin-bottom: 6px;
+  }
+
+  .kpi-sub {
+    font-size: 0.8rem;
+    color: var(--ink-secondary);
+  }
+
+  .kpi-highlight .kpi-sub {
+    color: var(--ink-on-dark-muted);
+  }
+
+  .dash-section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+  }
+
+  .dash-section-head h2 {
+    font-size: clamp(1.6rem, 2.5vw, 2.1rem);
+    margin: 0;
+  }
+
+  .sub-card {
+    background: #fff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 22px;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .sub-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .sub-card h3 {
+    font-size: 1.25rem;
+    margin: 0;
+  }
+
+  .sub-card-price {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .sub-card-price strong {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+  }
+
+  .sub-card-price span {
+    font-size: 0.78rem;
+    color: var(--ink-muted);
+  }
+
+  .sub-card-meta {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    padding: 12px 14px;
+    background: var(--bg-cream);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .sub-card-meta span {
+    display: block;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+    font-weight: 700;
+  }
+
+  .sub-card-meta strong {
+    font-size: 0.88rem;
+  }
+
+  .sub-card-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .orders-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .order-card {
+    background: #fff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 20px 22px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .order-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-bottom: 14px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid #f0e7db;
+  }
+
+  .order-card-head > div:first-child {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .order-num {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+  }
+
+  .order-date {
+    font-size: 0.85rem;
+    color: var(--ink-muted);
+  }
+
+  .order-total-col {
+    text-align: right;
+  }
+
+  .order-total-col strong {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+  }
+
+  .order-total-col span {
+    font-size: 0.78rem;
+    color: var(--ink-muted);
+  }
+
+  .order-items-ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .order-items-ul li {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    font-size: 0.9rem;
+    color: var(--ink-secondary);
+  }
+
+  .empty-box {
+    background: var(--bg-oat);
+    border: 1px dashed #cbbba6;
+    border-radius: var(--radius-md);
+    padding: 32px;
+    text-align: center;
+    color: var(--ink-secondary);
+  }
+
+  @media (max-width: 860px) {
+    .auth-layout,
+    .sub-card-meta {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

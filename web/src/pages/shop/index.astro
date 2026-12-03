@@ -1,0 +1,128 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ProductCard from '@/components/ProductCard.astro';
+import { getDictionary } from '@/i18n';
+
+const t = getDictionary();
+const filterEntries = Object.entries(t.shop.filters);
+---
+
+<BaseLayout title="Shop Coffee" description={t.shop.subtitle} activeNav="shop">
+  <section class="page-banner">
+    <div class="container">
+      <span class="eyebrow" style="color:#e5a574;">{t.shop.eyebrow}</span>
+      <h1>{t.shop.title}</h1>
+      <p>{t.shop.subtitle}</p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:46px;">
+    <div class="container">
+      <!-- Category Filter Pills -->
+      <div class="filter-bar" role="tablist" aria-label="Filter coffee catalog">
+        {filterEntries.map(([key, label], idx) => (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={idx === 0 ? 'true' : 'false'}
+            class={`filter-pill ${idx === 0 ? 'active' : ''}`}
+            data-filter={key}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div class="grid-3" id="shop-catalog-grid">
+        {t.products.map((product) => (
+          <ProductCard product={product} />
+        ))}
+      </div>
+
+      <!-- Subscription Promo Card -->
+      <div class="shop-sub-cta">
+        <div>
+          <span class="badge badge-teal" style="margin-bottom:10px;">Monthly 340g Club</span>
+          <h2 style="font-size:clamp(1.5rem,2.6vw,2.1rem);margin-bottom:6px;">
+            Brew daily? Save 10% on every 340g bag.
+          </h2>
+          <p style="color:var(--ink-secondary);margin:0;">
+            Build a custom monthly, bi-weekly, or weekly schedule with free shipping on orders over $100 and one-click pause/cancel in your dashboard.
+          </p>
+        </div>
+        <a href="/subscribe" class="btn btn-primary">Build a Subscription &rarr;</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<script is:inline>
+  (() => {
+    const buttons = document.querySelectorAll('.filter-pill');
+    const cards = document.querySelectorAll('#shop-catalog-grid .product-card');
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const filter = btn.getAttribute('data-filter');
+        buttons.forEach((b) => {
+          b.classList.remove('active');
+          b.setAttribute('aria-selected', 'false');
+        });
+        btn.classList.add('active');
+        btn.setAttribute('aria-selected', 'true');
+
+        cards.forEach((card) => {
+          const cat = card.getAttribute('data-category');
+          const show = filter === 'all' || cat === filter;
+          card.style.display = show ? '' : 'none';
+        });
+      });
+    });
+  })();
+</script>
+
+<style>
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 34px;
+  }
+
+  .filter-pill {
+    padding: 9px 18px;
+    border-radius: var(--radius-pill);
+    border: 1.5px solid var(--border-subtle);
+    background: #fff;
+    color: var(--ink-secondary);
+    font-family: var(--font-sans);
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .filter-pill:hover {
+    border-color: var(--ink-primary);
+    color: var(--ink-primary);
+  }
+
+  .filter-pill.active {
+    background: var(--bg-espresso);
+    border-color: var(--bg-espresso);
+    color: #fff;
+  }
+
+  .shop-sub-cta {
+    margin-top: 54px;
+    background: var(--bg-oat);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 32px 36px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+</style>

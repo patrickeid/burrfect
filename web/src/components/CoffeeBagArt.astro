@@ -1,0 +1,414 @@
+---
+import type { Product } from '@/i18n';
+
+interface Props {
+  product: Product;
+  size?: 'card' | 'detail';
+}
+
+const { product, size = 'card' } = Astro.props;
+const isGear = product.category === 'gear';
+const isComingSoon = product.status === 'coming_soon';
+const uid = `bag-${product.slug}-${size}-${Math.random().toString(36).slice(2, 6)}`;
+
+const FLUTES_D =
+  'M7.46 -19.95Q13.40 -23.21 21.15 -23.08M13.55 -16.44Q20.23 -17.58 27.51 -14.94M18.16 -11.13Q24.85 -10.04 30.87 -5.17M20.80 -4.61Q26.76 -1.40 30.87 5.17M13.55 16.44Q13.40 23.21 9.41 29.85M7.46 19.95Q5.11 26.31 -0.82 31.29M0.56 21.29Q-3.73 26.54 -10.96 29.32M-6.41 20.31Q-12.17 23.88 -19.91 24.15M-21.01 3.52Q-26.80 0.00 -30.56 -6.77M-21.01 -3.52Q-25.34 -8.73 -26.69 -16.35M-18.72 -10.16Q-21.12 -16.50 -19.91 -24.15M-14.39 -15.70Q-14.60 -22.48 -10.96 -29.32';
+
+const roastDots = [1, 2, 3, 4, 5];
+---
+
+{isGear ? (
+  <div class={`gear-stage-frame gear-stage-${size}`}>
+    <img src={product.image} alt={product.name} loading="lazy" />
+    <span class="gear-caption">Machined Precision Burrs</span>
+  </div>
+) : (
+  <div class={`bag-art-wrap bag-art-${size} ${isComingSoon ? 'bag-muted' : ''}`}>
+    <svg
+      viewBox="0 0 210 265"
+      class="bag-svg"
+      role="img"
+      aria-label={`${product.name} ${product.bagWeight} coffee bag`}
+    >
+      <defs>
+        <linearGradient id={`${uid}-body`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#2a221d" />
+          <stop offset="48%" stop-color="#1e1814" />
+          <stop offset="100%" stop-color="#130f0c" />
+        </linearGradient>
+        <linearGradient id={`${uid}-highlight`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.09" />
+          <stop offset="22%" stop-color="#ffffff" stop-opacity="0.02" />
+          <stop offset="78%" stop-color="#000000" stop-opacity="0.06" />
+          <stop offset="100%" stop-color="#000000" stop-opacity="0.22" />
+        </linearGradient>
+        <filter id={`${uid}-shadow`} x="-15%" y="-10%" width="130%" height="130%">
+          <feDropShadow dx="0" dy="14" stdDeviation="10" flood-color="#17120e" flood-opacity="0.26" />
+        </filter>
+        <filter id={`${uid}-label-shadow`} x="-10%" y="-6%" width="120%" height="116%">
+          <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000000" flood-opacity="0.32" />
+        </filter>
+        <clipPath id={`${uid}-label-clip`}>
+          <rect x="46" y="56" width="118" height="168" rx="3" />
+        </clipPath>
+
+        <!-- Exact BurrFect logo.svg overlapping burrs masks -->
+        <mask id={`${uid}-burr-mask`} maskUnits="userSpaceOnUse" x="-36" y="-36" width="72" height="72">
+          <rect x="-36" y="-36" width="72" height="72" fill="#fff" />
+          <circle r="18.8" fill="#000" />
+          <circle cx="0.0" cy="-26.4" r="5.8" fill="#000" />
+          <circle cx="0.0" cy="-26.4" r="2.75" fill="#fff" />
+          <circle cx="22.86" cy="13.2" r="5.8" fill="#000" />
+          <circle cx="22.86" cy="13.2" r="2.75" fill="#fff" />
+          <circle cx="-22.86" cy="13.2" r="5.8" fill="#000" />
+          <circle cx="-22.86" cy="13.2" r="2.75" fill="#fff" />
+          <path d={FLUTES_D} stroke="#000" stroke-width="2.7" stroke-linecap="round" fill="none" />
+        </mask>
+        <mask id={`${uid}-back-overlap`} maskUnits="userSpaceOnUse" x="0" y="0" width="104" height="86">
+          <rect width="104" height="86" fill="#fff" />
+          <circle cx="67" cy="50" r="37.2" fill="#000" />
+          <circle cx="67" cy="50" r="16.4" fill="#fff" />
+        </mask>
+        <g id={`${uid}-burr`}>
+          <circle r="34.0" mask={`url(#${uid}-burr-mask)`} />
+        </g>
+      </defs>
+
+      <!-- Matte Charcoal 340g Bag Silhouette -->
+      <g filter={`url(#${uid}-shadow)`}>
+        <!-- Top crimp seal -->
+        <path d="M40 14 H170 L176 31 H34 Z" fill="#17120e" />
+        <line x1="36" y1="27.5" x2="174" y2="27.5" stroke="#3a2f28" stroke-width="1.2" />
+
+        <!-- Main gusset pouch body -->
+        <path
+          d="M34 31 H176 L184 229 C184 240 175 248 162 248 H48 C35 248 26 240 26 229 Z"
+          fill={`url(#${uid}-body)`}
+        />
+        <!-- Soft lighting & side fold -->
+        <path
+          d="M34 31 H176 L184 229 C184 240 175 248 162 248 H48 C35 248 26 240 26 229 Z"
+          fill={`url(#${uid}-highlight)`}
+        />
+        <path d="M40 33 L34 245" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1.5" />
+        <path d="M170 33 L176 245" stroke="#000000" stroke-opacity="0.28" stroke-width="2" />
+
+        <!-- Degassing valve -->
+        <circle cx="105" cy="43.5" r="4.6" fill="#110d0a" stroke="#42362e" stroke-width="1" />
+        <circle cx="105" cy="43.5" r="1.3" fill="#5e4e43" />
+
+        <!-- 3.5" x 5.0" Warm Cream Print Label Card (#FAF6EF) -->
+        <g filter={`url(#${uid}-label-shadow)`}>
+          <g clip-path={`url(#${uid}-label-clip)`}>
+            <!-- Cream Label Paper -->
+            <rect x="46" y="56" width="118" height="168" fill="#faf6ef" />
+
+            <!-- 1. Top Colored Belly Band -->
+            <rect x="46" y="56" width="118" height="16" fill={product.accentColor} />
+            <text
+              x="105"
+              y="65.8"
+              text-anchor="middle"
+              fill="#ffffff"
+              font-family="'Plus Jakarta Sans', Helvetica, Arial, sans-serif"
+              font-size="4.05"
+              font-weight="700"
+              letter-spacing="0.48"
+            >
+              SPECIALTY COFFEE ROASTERS &#8226; CANADA
+            </text>
+
+            <!-- 2. Exact BurrFect logo.svg in #1A1410 dark espresso ink -->
+            <g transform="translate(61.0 77.0) scale(0.235)">
+              <g fill="#1a1410">
+                <g mask={`url(#${uid}-back-overlap)`}>
+                  <use href={`#${uid}-burr`} x="36" y="36" />
+                </g>
+                <use href={`#${uid}-burr`} x="67" y="50" />
+              </g>
+              <g fill="#1a1410" transform="translate(113 -12.5) scale(1.08)">
+                <path d="M0 28h11v41H0zM13.5 28H21c8 0 12.5 4 12.5 10.5 0 4.7-2.7 7.7-6.7 8.9 5 1.2 8.2 4.9 8.2 10.4 0 7-5.2 11.2-14 11.2h-7.5V57.8h6c2.3 0 3.7-1.2 3.7-3s-1.4-3-3.7-3h-6v-8h5.3c2.1 0 3.4-1.1 3.4-2.8s-1.3-2.8-3.4-2.8h-5.3z" />
+                <path d="M40 40h11.5v16.2c0 2.4 1.4 3.8 3.5 3.8s3.5-1.4 3.5-3.8V40H70v16.8c0 8.4-6.2 13.2-15 13.2s-15-4.8-15-13.2z" />
+                <path d="M75.5 55.5c0-10.3 6.6-16 16.5-16h2.5v11.3h-2.8c-3 0-4.7 1.6-4.7 5V69H75.5z" />
+                <path d="M98 55.5c0-10.3 6.6-16 16.5-16h2.5v11.3h-2.8c-3 0-4.7 1.6-4.7 5V69H98z" />
+                <path d="M121 44c0-11 6.8-17 17.2-17 3.8 0 6.8.8 9 2l-4 9.8c-1.4-.8-2.9-1.2-4.5-1.2-3.7 0-5.7 2-5.7 5.9V45h9.5v9.5H133V69h-12z" />
+                <path
+                  fill-rule="evenodd"
+                  d="M162.5 39.2c9.1 0 15.5 6.6 15.5 15.8v3.5h-19.8c1 2.3 3.1 3.3 6 3.3 2.5 0 4.5-.9 6.1-2.3l6.2 6.1c-3.3 3.1-7.9 4.6-13.3 4.6-10 0-16.4-6.4-16.4-15.5s6.4-15.5 15.7-15.5zm-4.2 12.1h8.5c-.5-2.5-2.1-3.9-4.3-3.9s-3.7 1.4-4.2 3.9z"
+                />
+                <path d="M198.5 39.2c6.7 0 12.1 3.3 14.7 8.8l-10 4.8c-1.2-2.2-2.8-3.4-5-3.4-3 0-4.8 2-4.8 5.3s1.8 5.3 4.8 5.3c2.2 0 3.9-1.2 5.1-3.4l9.9 4.8c-2.6 5.5-8 8.8-14.7 8.8-9.8 0-16.5-6.4-16.5-15.5s6.7-15.5 16.5-15.5z" />
+                <path d="M217.5 28H229v12h7.5v9.8H229v7.4c0 2.2 1.3 3.3 3.7 3.3 1.4 0 2.6-.3 3.8-.8V69c-2 .8-4.4 1.2-7 1.2-7.6 0-12-4.4-12-12z" />
+              </g>
+            </g>
+
+            <!-- Header divider with centered accent pill -->
+            <line x1="54" y1="102.5" x2="156" y2="102.5" stroke="#e3d8c8" stroke-width="0.65" />
+            <rect x="95" y="101.8" width="20" height="1.4" rx="0.7" fill={product.accentColor} />
+
+            <!-- ORIGIN -->
+            <text
+              x="54"
+              y="111.5"
+              fill="#63564b"
+              font-family="'Plus Jakarta Sans', Helvetica, Arial, sans-serif"
+              font-size="4.0"
+              font-weight="700"
+              letter-spacing="0.8"
+            >
+              ORIGIN
+            </text>
+            <text
+              x="54"
+              y="122.2"
+              fill="#1a1410"
+              font-family="'Fraunces', Georgia, serif"
+              font-size="10.2"
+              font-weight="700"
+            >
+              {product.origin}
+            </text>
+            <text
+              x="156"
+              y="121.6"
+              text-anchor="end"
+              fill="#63564b"
+              font-family="'Plus Jakarta Sans', Helvetica, Arial, sans-serif"
+              font-size="4.8"
+              font-weight="600"
+            >
+              {product.region}
+            </text>
+            <line x1="54" y1="126.5" x2="156" y2="126.5" stroke="#b8a99a" stroke-width="0.55" />
+
+            <!-- PROCESS -->
+            <text
+              x="54"
+              y="134.8"
+              fill="#63564b"
+              font-family="'Plus Jakarta Sans', Helvetica, Arial, sans-serif"
+              font-size="4.0"
+              font-weight="700"
+              letter-spacing="0.8"
+            >
+              PROCESS
+            </text>
+            <text
+              x="54"
+              y="143.6"
+              fill="#2d231c"
+              font-family="'Plus Jakarta Sans', Helvetica, Arial, sans-serif"
+              font-size="6.1"
+              font-weight="600"
+            >
+              {product.process}
+            </text>
+            <text
+              x="156"
+              y="143.4"
+              text-anchor="end"
+              fill="#7e7064"
+              font-family="'Plus Jakarta Sans', Helvetica, Arial, sans-serif"
+              font-size="4.7"
+              font-weight="600"
+            >
+              {product.elevation}
+            </text>
+            <line x1="54" y1="147.8" x2="156" y2="147.8" stroke="#b8a99a" stroke-width="0.55" />
+
+            <!-- TASTING NOTES -->
+            <text
+              x="54"
+              y="156.0"
+              fill="#63564b"
+              font-family="'Plus Jakarta Sans', Helvetica, Arial, sans-serif"
+              font-size="4.0"
+              font-weight="700"
+              letter-spacing="0.8"
+            >
+              TASTING NOTES
+            </text>
+            <text
+              x="54"
+              y="165.0"
+              fill="#1a1410"
+              font-family="'Plus Jakarta Sans', Helvetica, Arial, sans-serif"
+              font-size="5.7"
+              font-weight="600"
+            >
+              {product.tastingNotes.slice(0, 2).join(' · ')}
+            </text>
+            <line x1="54" y1="168.5" x2="156" y2="168.5" stroke="#b8a99a" stroke-width="0.55" />
+            <text
+              x="54"
+              y="176.8"
+              fill="#63564b"
+              font-family="'Plus Jakarta Sans', Helvetica, Arial, sans-serif"
+              font-size="5.5"
+              font-weight="600"
+            >
+              {product.tastingNotes[2] ?? product.roastLabel}
+            </text>
+            <line x1="54" y1="180.2" x2="156" y2="180.2" stroke="#b8a99a" stroke-width="0.55" />
+
+            <!-- 3. 5-Dot Roast Level Indicator (L ○○○○○ D) -->
+            <text
+              x="54"
+              y="191.2"
+              fill="#63564b"
+              font-family="'Plus Jakarta Sans', Helvetica, Arial, sans-serif"
+              font-size="4.0"
+              font-weight="700"
+              letter-spacing="0.8"
+            >
+              ROAST
+            </text>
+            <text
+              x="104"
+              y="191.4"
+              fill="#7e7064"
+              font-family="'Plus Jakarta Sans', Helvetica, Arial, sans-serif"
+              font-size="4.4"
+              font-weight="700"
+            >
+              L
+            </text>
+            {roastDots.map((dot, idx) => (
+              <circle
+                cx={113 + idx * 8.4}
+                cy="189.8"
+                r="2.65"
+                fill={dot <= product.roastLevel ? '#1a1410' : '#faf6ef'}
+                stroke="#1a1410"
+                stroke-width="0.7"
+              />
+            ))}
+            <text
+              x="156"
+              y="191.4"
+              text-anchor="end"
+              fill="#7e7064"
+              font-family="'Plus Jakarta Sans', Helvetica, Arial, sans-serif"
+              font-size="4.4"
+              font-weight="700"
+            >
+              D
+            </text>
+
+            <!-- Footer Divider & Net Weight / Origin Line -->
+            <line x1="54" y1="197.5" x2="156" y2="197.5" stroke="#e3d8c8" stroke-width="0.65" />
+
+            <text
+              x="105"
+              y="205.2"
+              text-anchor="middle"
+              fill="#1a1410"
+              font-family="'Plus Jakarta Sans', Helvetica, Arial, sans-serif"
+              font-size="4.4"
+              font-weight="700"
+              letter-spacing="0.45"
+            >
+              WHOLE BEAN <tspan fill={product.accentColor}>&#8226;</tspan> NET WT 340g (12 oz)
+            </text>
+
+            <!-- 4. Label Bottom Line -->
+            <text
+              x="105"
+              y="212.4"
+              text-anchor="middle"
+              fill="#7e7064"
+              font-family="'Plus Jakarta Sans', Helvetica, Arial, sans-serif"
+              font-size="3.4"
+              font-weight="600"
+              letter-spacing="0.35"
+            >
+              SMALL-BATCH ROASTED IN CANADA | BURRFECT.CA
+            </text>
+
+            <!-- 1. Matching Bottom Accent Strip -->
+            <rect x="46" y="218" width="118" height="6" fill={product.accentColor} />
+          </g>
+        </g>
+
+        <!-- 4. Bottom Pouch Gusset Stamp -->
+        <text
+          x="105"
+          y="237.5"
+          text-anchor="middle"
+          fill="#8c7d70"
+          font-family="'Plus Jakarta Sans', Helvetica, Arial, sans-serif"
+          font-size="4.35"
+          font-weight="600"
+          letter-spacing="0.55"
+        >
+          SMALL-BATCH ROASTED IN CANADA | BURRFECT.CA
+        </text>
+      </g>
+    </svg>
+  </div>
+)}
+
+<style>
+  .bag-art-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .bag-art-card .bag-svg {
+    width: 178px;
+    height: auto;
+    transition: transform 0.25s ease;
+  }
+
+  .bag-art-detail .bag-svg {
+    width: 288px;
+    max-width: 100%;
+    height: auto;
+  }
+
+  .bag-muted {
+    opacity: 0.92;
+  }
+
+  .gear-stage-frame {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #fff;
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-sm);
+    width: 100%;
+    max-width: 220px;
+    aspect-ratio: 1 / 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+
+  .gear-stage-detail {
+    max-width: 340px;
+    padding: 20px;
+  }
+
+  .gear-stage-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .gear-caption {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(23, 18, 14, 0.82);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+</style>

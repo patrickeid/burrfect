@@ -1,0 +1,495 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import CoffeeBagArt from '@/components/CoffeeBagArt.astro';
+import { formatCad, getActiveRoasts, getDictionary, getSubscriptionPriceCents } from '@/i18n';
+import { getSessionUser } from '@/lib/auth';
+
+const t = getDictionary();
+const activeRoasts = getActiveRoasts();
+const user = await getSessionUser(Astro.cookies);
+---
+
+<BaseLayout title="Coffee Subscriptions" description={t.subscribe.subtitle} activeNav="subscribe">
+  <section class="page-banner">
+    <div class="container">
+      <span class="eyebrow" style="color:#e5a574;">{t.subscribe.eyebrow}</span>
+      <h1>{t.subscribe.title}</h1>
+      <p>{t.subscribe.subtitle}</p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:48px;">
+    <div class="container">
+      <div class="sub-builder-grid">
+        <!-- Builder Controls -->
+        <div class="sub-steps-col">
+          <!-- Step 1 -->
+          <div class="builder-card">
+            <h2>{t.subscribe.step1}</h2>
+            <div class="roast-picker-grid">
+              {activeRoasts.map((roast, idx) => {
+                const subPrice = getSubscriptionPriceCents(roast, '340g');
+                return (
+                  <label
+                    class={`roast-option ${idx === 0 ? 'selected' : ''}`}
+                    data-slug={roast.slug}
+                    data-name={roast.name}
+                    data-regular={roast.priceCents}
+                    data-sub={subPrice}
+                  >
+                    <input type="radio" name="subRoast" value={roast.slug} checked={idx === 0} />
+                    <div class="roast-option-bag">
+                      <CoffeeBagArt product={roast} size="card" />
+                    </div>
+                    <div class="roast-option-meta">
+                      <strong>{roast.name}</strong>
+                      <span class="roast-option-sub">{roast.process} &middot; {roast.roastLabel}</span>
+                      <span class="roast-option-notes">{roast.tastingNotes.join(' · ')}</span>
+                      <div class="roast-option-price">
+                        <strong>{formatCad(subPrice)}</strong>
+                        <s>{formatCad(roast.priceCents)}</s>
+                      </div>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="builder-card">
+            <h2>{t.subscribe.step2}</h2>
+            <div class="grid-2">
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="sub-grind">Grind Preference</label>
+                <select id="sub-grind" class="input">
+                  {t.shop.grinds.map((g) => (
+                    <option value={g.id}>{g.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="sub-bags">340g Bags per Delivery</label>
+                <select id="sub-bags" class="input">
+                  <option value="1">1 Bag (340g — ~22 cups)</option>
+                  <option value="2">2 Bags (680g — ~44 cups)</option>
+                  <option value="3">3 Bags (1.02kg — Home Office)</option>
+                  <option value="4">4 Bags (1.36kg — Heavy Daily)</option>
+                  <option value="5">5 Bags (1.70kg — Studio Pack)</option>
+                  <option value="6">6 Bags (2.04kg — Free Shipping)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="builder-card">
+            <h2>{t.subscribe.step3}</h2>
+            <div class="freq-grid">
+              {t.shop.frequencies.map((f, idx) => (
+                <label class={`freq-option ${idx === 0 ? 'selected' : ''}`} data-freq={f.id}>
+                  <input type="radio" name="subFreq" value={f.id} checked={idx === 0} />
+                  <strong>{f.short}</strong>
+                  <span>{f.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <!-- Sticky Summary Panel -->
+        <aside class="sub-summary-col">
+          <div class="summary-card">
+            <span class="badge badge-teal" style="margin-bottom:12px;">10% Subscriber Savings</span>
+            <h3 style="font-size:1.5rem;margin-bottom:16px;">{t.subscribe.summaryTitle}</h3>
+
+            <div class="summary-row">
+              <span>Selected Roast</span>
+              <strong id="sum-roast">{activeRoasts[0].name}</strong>
+            </div>
+            <div class="summary-row">
+              <span>Format</span>
+              <strong id="sum-format">1 × 340g · Whole Bean</strong>
+            </div>
+            <div class="summary-row">
+              <span>Cadence</span>
+              <strong id="sum-cadence">Monthly</strong>
+            </div>
+            <div class="summary-row">
+              <span>Coffee Subtotal</span>
+              <strong id="sum-subtotal">{formatCad(getSubscriptionPriceCents(activeRoasts[0], '340g'))}</strong>
+            </div>
+            <div class="summary-row">
+              <span>Shipping</span>
+              <strong id="sum-shipping">$9.95</strong>
+            </div>
+
+            <div class="summary-total">
+              <div>
+                <span style="display:block;font-size:0.82rem;color:var(--ink-secondary);">Per Delivery (CAD)</span>
+                <strong id="sum-price" style="font-family:var(--font-display);font-size:2rem;">
+                  {formatCad(getSubscriptionPriceCents(activeRoasts[0], '340g') + 995)}
+                </strong>
+              </div>
+              <span id="sum-savings" class="badge badge-success">
+                Save {formatCad(activeRoasts[0].priceCents - getSubscriptionPriceCents(activeRoasts[0], '340g'))}
+              </span>
+            </div>
+
+            <div id="sub-builder-feedback"></div>
+
+            <div style="display:flex;flex-direction:column;gap:10px;margin-top:18px;">
+              <button
+                type="button"
+                id="sub-instant-btn"
+                class="btn btn-primary"
+                style="width:100%;"
+                data-signed-in={user ? 'true' : 'false'}
+              >
+                {t.subscribe.ctaInstantDemo}
+              </button>
+              <button type="button" id="sub-add-cart-btn" class="btn btn-outline" style="width:100%;">
+                {t.subscribe.ctaAddCart}
+              </button>
+            </div>
+
+            <p style="font-size:0.8rem;color:var(--ink-secondary);margin:14px 0 0;line-height:1.5;">
+              {t.subscribe.freeShippingNote}.
+              {!user && (
+                <>
+                  {' '}
+                  <a href="/account" style="color:var(--accent-teal);font-weight:700;text-decoration:underline;">
+                    Sign in
+                  </a>{' '}
+                  to see active monthly 340g subscriptions right in your dashboard.
+                </>
+              )}
+            </p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<script is:inline>
+  (() => {
+    const GRIND_NAMES = {
+      'whole-bean': 'Whole Bean',
+      espresso: 'Espresso',
+      pourover: 'Pour-Over / V60',
+      drip: 'Drip',
+      'french-press': 'French Press',
+    };
+    const FREQ_NAMES = {
+      monthly: 'Monthly',
+      biweekly: 'Every 2 Weeks',
+      weekly: 'Weekly',
+    };
+    const formatCad = (cents) =>
+      new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(cents / 100);
+
+    const roastLabels = document.querySelectorAll('.roast-option');
+    const freqLabels = document.querySelectorAll('.freq-option');
+    const grindEl = document.getElementById('sub-grind');
+    const bagsEl = document.getElementById('sub-bags');
+
+    const getSelection = () => {
+      const checkedRoast = document.querySelector('input[name="subRoast"]:checked');
+      const roastCard = checkedRoast?.closest('.roast-option');
+      const checkedFreq = document.querySelector('input[name="subFreq"]:checked');
+      return {
+        slug: roastCard?.dataset.slug || 'honduras-el-izote',
+        name: roastCard?.dataset.name || 'Honduras — El Izote',
+        regularCents: Number(roastCard?.dataset.regular || 2200),
+        subCents: Number(roastCard?.dataset.sub || 1980),
+        grindType: grindEl?.value || 'whole-bean',
+        quantity: Number(bagsEl?.value || 1),
+        frequency: checkedFreq?.value || 'monthly',
+      };
+    };
+
+    const syncSummary = () => {
+      const sel = getSelection();
+      roastLabels.forEach((el) => el.classList.toggle('selected', el.dataset.slug === sel.slug));
+      freqLabels.forEach((el) => el.classList.toggle('selected', el.dataset.freq === sel.frequency));
+
+      const subtotalCents = sel.subCents * sel.quantity;
+      const isFreeShipping = subtotalCents > 10000;
+      const shippingCents = isFreeShipping ? 0 : 995;
+
+      document.getElementById('sum-roast').textContent = sel.name;
+      document.getElementById('sum-format').textContent = `${sel.quantity} × 340g · ${GRIND_NAMES[sel.grindType]}`;
+      document.getElementById('sum-cadence').textContent = FREQ_NAMES[sel.frequency];
+      document.getElementById('sum-subtotal').textContent = formatCad(subtotalCents);
+      const shipEl = document.getElementById('sum-shipping');
+      if (shipEl) {
+        shipEl.textContent = isFreeShipping ? 'FREE' : formatCad(shippingCents);
+        shipEl.style.color = isFreeShipping ? 'var(--status-success)' : 'var(--ink-primary)';
+      }
+      document.getElementById('sum-price').textContent = formatCad(subtotalCents + shippingCents);
+      const saved = (sel.regularCents - sel.subCents) * sel.quantity;
+      document.getElementById('sum-savings').textContent = `Save ${formatCad(saved)}`;
+    };
+
+    roastLabels.forEach((el) => el.addEventListener('click', () => setTimeout(syncSummary, 0)));
+    freqLabels.forEach((el) => el.addEventListener('click', () => setTimeout(syncSummary, 0)));
+    grindEl?.addEventListener('change', syncSummary);
+    bagsEl?.addEventListener('change', syncSummary);
+
+    document.getElementById('sub-add-cart-btn')?.addEventListener('click', () => {
+      const sel = getSelection();
+      window.BurrFectCart?.addItem({
+        slug: sel.slug,
+        name: sel.name,
+        bagSize: '340g',
+        grindType: sel.grindType,
+        purchaseType: 'subscription',
+        frequency: sel.frequency,
+        unitPriceCents: sel.subCents,
+        quantity: sel.quantity,
+      });
+    });
+
+    const instantBtn = document.getElementById('sub-instant-btn');
+    instantBtn?.addEventListener('click', async () => {
+      const sel = getSelection();
+      const signedIn = instantBtn.dataset.signedIn === 'true';
+      const feedback = document.getElementById('sub-builder-feedback');
+
+      if (!signedIn) {
+        // Add to cart & open drawer so guest can enter email or sign in
+        window.BurrFectCart?.addItem({
+          slug: sel.slug,
+          name: sel.name,
+          bagSize: '340g',
+          grindType: sel.grindType,
+          purchaseType: 'subscription',
+          frequency: sel.frequency,
+          unitPriceCents: sel.subCents,
+          quantity: sel.quantity,
+        });
+        return;
+      }
+
+      instantBtn.disabled = true;
+      instantBtn.textContent = 'Activating subscription...';
+      if (feedback) feedback.innerHTML = '';
+
+      try {
+        const resp = await fetch('/api/checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            items: [
+              {
+                slug: sel.slug,
+                bagSize: '340g',
+                grindType: sel.grindType,
+                purchaseType: 'subscription',
+                frequency: sel.frequency,
+                quantity: sel.quantity,
+              },
+            ],
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          if (feedback) feedback.innerHTML = `<div class="alert alert-error">${data.error}</div>`;
+          return;
+        }
+        if (data.mode === 'stripe' && data.checkoutUrl) {
+          window.location.href = data.checkoutUrl;
+          return;
+        }
+        if (data.redirectUrl) {
+          window.location.href = data.redirectUrl;
+        }
+      } catch {
+        if (feedback) {
+          feedback.innerHTML = '<div class="alert alert-error">Could not start subscription right now.</div>';
+        }
+      } finally {
+        instantBtn.disabled = false;
+        instantBtn.textContent = 'Start Subscription Now';
+      }
+    });
+
+    syncSummary();
+  })();
+</script>
+
+<style>
+  .sub-builder-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 0.75fr;
+    gap: 36px;
+    align-items: start;
+  }
+
+  .builder-card {
+    background: #fff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 26px;
+    margin-bottom: 24px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .builder-card h2 {
+    font-size: 1.45rem;
+    margin-bottom: 18px;
+  }
+
+  .roast-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+
+  .roast-option {
+    position: relative;
+    border: 1.5px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 14px 12px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    background: var(--bg-cream);
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+  }
+
+  .roast-option input {
+    position: absolute;
+    opacity: 0;
+  }
+
+  .roast-option.selected {
+    border-color: var(--accent-teal);
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(0, 139, 139, 0.14);
+  }
+
+  .roast-option-bag {
+    width: 118px;
+    margin-bottom: 10px;
+  }
+
+  .roast-option-meta strong {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+  }
+
+  .roast-option-sub {
+    display: block;
+    font-size: 0.76rem;
+    color: var(--accent-teal);
+    font-weight: 700;
+    margin: 2px 0 4px;
+  }
+
+  .roast-option-notes {
+    display: block;
+    font-size: 0.74rem;
+    color: var(--ink-secondary);
+    margin-bottom: 8px;
+  }
+
+  .roast-option-price {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .roast-option-price s {
+    font-size: 0.78rem;
+    color: var(--ink-muted);
+  }
+
+  .freq-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  .freq-option {
+    border: 1.5px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 16px 14px;
+    cursor: pointer;
+    background: var(--bg-cream);
+    transition: all 0.15s ease;
+  }
+
+  .freq-option input {
+    display: none;
+  }
+
+  .freq-option.selected {
+    border-color: var(--accent-teal);
+    background: var(--accent-teal-soft);
+  }
+
+  .freq-option strong {
+    display: block;
+    font-size: 1rem;
+    margin-bottom: 2px;
+  }
+
+  .freq-option span {
+    font-size: 0.78rem;
+    color: var(--ink-secondary);
+  }
+
+  .sub-summary-col {
+    position: sticky;
+    top: 100px;
+  }
+
+  .summary-card {
+    background: #fff;
+    border: 1.5px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 26px;
+    box-shadow: var(--shadow-md);
+  }
+
+  .summary-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid #f0e7db;
+    font-size: 0.9rem;
+  }
+
+  .summary-row span {
+    color: var(--ink-secondary);
+  }
+
+  .summary-row strong {
+    text-align: right;
+  }
+
+  .summary-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 0 6px;
+  }
+
+  @media (max-width: 960px) {
+    .sub-builder-grid,
+    .roast-picker-grid,
+    .freq-grid {
+      grid-template-columns: 1fr;
+    }
+    .sub-summary-col {
+      position: static;
+    }
+  }
+</style>

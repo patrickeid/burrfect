@@ -1,0 +1,302 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { getDictionary, getProductBySlug } from '@/i18n';
+
+const t = getDictionary();
+const guides = t.brewGuidesList;
+---
+
+<BaseLayout title="Brew Guides" description={t.brewGuides.subtitle} activeNav="brew-guides">
+  <section class="page-banner">
+    <div class="container">
+      <span class="eyebrow" style="color:#e5a574;">{t.brewGuides.eyebrow}</span>
+      <h1>{t.brewGuides.title}</h1>
+      <p>{t.brewGuides.subtitle}</p>
+    </div>
+  </section>
+
+  <!-- Interactive Ratio Calculator -->
+  <section class="section" style="padding-top:46px;padding-bottom:44px;">
+    <div class="container">
+      <div class="calc-card" id="brew-calculator" data-guides={JSON.stringify(guides)}>
+        <div class="calc-head">
+          <div>
+            <span class="eyebrow">Precision Extraction Tool</span>
+            <h2 style="font-size:1.75rem;margin:0;">{t.brewGuides.calcTitle}</h2>
+          </div>
+          <img
+            src="/images/Grinders_Opener-900x560.jpg"
+            alt="Burr grind sketch"
+            style="height:56px;width:auto;border-radius:10px;border:1px solid var(--border-subtle);"
+          />
+        </div>
+
+        <div class="calc-controls">
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="calc-method">{t.brewGuides.calcMethodLabel}</label>
+            <select id="calc-method" class="input">
+              {guides.map((g) => (
+                <option value={g.id}>{g.name} ({g.ratio})</option>
+              ))}
+            </select>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="calc-grams">{t.brewGuides.calcCoffeeLabel}</label>
+            <input id="calc-grams" type="number" class="input" min="10" max="200" value="18" />
+          </div>
+        </div>
+
+        <div class="calc-outputs">
+          <div class="calc-stat">
+            <span>{t.brewGuides.calcWaterLabel}</span>
+            <strong id="out-water">36 g</strong>
+          </div>
+          <div class="calc-stat">
+            <span>{t.brewGuides.calcGrindLabel}</span>
+            <strong id="out-grind">Fine</strong>
+          </div>
+          <div class="calc-stat">
+            <span>{t.brewGuides.calcTempLabel}</span>
+            <strong id="out-temp">93°C (200°F)</strong>
+          </div>
+          <div class="calc-stat">
+            <span>{t.brewGuides.calcTimeLabel}</span>
+            <strong id="out-time">27 – 30 sec</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 Brew Guide Cards -->
+  <section class="section section-oat" style="padding-top:56px;">
+    <div class="container">
+      <div class="grid-2">
+        {guides.map((guide, index) => {
+          const roast = getProductBySlug(guide.bestRoastSlug);
+          return (
+            <article class="guide-card" id={guide.id}>
+              <div class="guide-card-top">
+                <span class="guide-num">0{index + 1}</span>
+                <span class="badge badge-teal">{guide.ratio} Ratio</span>
+              </div>
+              <h3>{guide.name}</h3>
+              <p class="guide-tagline">{guide.tagline}</p>
+
+              <div class="guide-specs">
+                <div><span>Grind</span><strong>{guide.grind}</strong></div>
+                <div><span>Temp</span><strong>{guide.waterTemp}</strong></div>
+                <div><span>Time</span><strong>{guide.brewTime}</strong></div>
+              </div>
+
+              <ol class="guide-steps">
+                {guide.steps.map((step) => (
+                  <li>{step}</li>
+                ))}
+              </ol>
+
+              <div class="guide-tip">
+                <strong>BurrFect Tip:</strong> {guide.proTip}
+              </div>
+
+              {roast && (
+                <div class="guide-roast-link">
+                  <span>Best paired with:</span>
+                  <a href={`/shop/${roast.slug}`}>{roast.name} &rarr;</a>
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<script is:inline>
+  (() => {
+    const wrap = document.getElementById('brew-calculator');
+    if (!wrap) return;
+    const guides = JSON.parse(wrap.dataset.guides || '[]');
+    const methodEl = document.getElementById('calc-method');
+    const gramsEl = document.getElementById('calc-grams');
+
+    const update = (resetDose = false) => {
+      const g = guides.find((item) => item.id === methodEl.value) || guides[0];
+      if (!g) return;
+      if (resetDose) gramsEl.value = String(g.defaultCoffeeGrams);
+      const dose = Math.max(8, Math.min(250, Number(gramsEl.value) || g.defaultCoffeeGrams));
+      const water = Math.round(dose * g.ratioNumeric);
+      document.getElementById('out-water').textContent = g.id === 'espresso' ? `${water} g yield` : `${water} ml`;
+      document.getElementById('out-grind').textContent = g.grind.split(' (')[0];
+      document.getElementById('out-temp').textContent = g.waterTemp;
+      document.getElementById('out-time').textContent = g.brewTime;
+    };
+
+    methodEl?.addEventListener('change', () => update(true));
+    gramsEl?.addEventListener('input', () => update(false));
+    update(true);
+  })();
+</script>
+
+<style>
+  .calc-card {
+    background: #fff;
+    border: 1.5px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 28px 32px;
+    box-shadow: var(--shadow-md);
+  }
+
+  .calc-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 22px;
+    flex-wrap: wrap;
+  }
+
+  .calc-controls {
+    display: grid;
+    grid-template-columns: 1.2fr 0.8fr;
+    gap: 16px;
+    margin-bottom: 22px;
+  }
+
+  .calc-outputs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+  }
+
+  .calc-stat {
+    background: var(--bg-oat);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+  }
+
+  .calc-stat span {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+    margin-bottom: 4px;
+  }
+
+  .calc-stat strong {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    color: var(--ink-primary);
+  }
+
+  .guide-card {
+    background: #fff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 28px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .guide-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+
+  .guide-num {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--accent-copper);
+  }
+
+  .guide-card h3 {
+    font-size: 1.65rem;
+    margin-bottom: 4px;
+  }
+
+  .guide-tagline {
+    color: var(--ink-secondary);
+    font-size: 0.94rem;
+    margin-bottom: 16px;
+  }
+
+  .guide-specs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    padding: 12px;
+    background: var(--bg-cream);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    margin-bottom: 18px;
+  }
+
+  .guide-specs span {
+    display: block;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+    font-weight: 700;
+  }
+
+  .guide-specs strong {
+    font-size: 0.84rem;
+  }
+
+  .guide-steps {
+    margin: 0 0 18px;
+    padding-left: 18px;
+    color: var(--ink-primary);
+    font-size: 0.92rem;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .guide-tip {
+    margin-top: auto;
+    background: var(--accent-teal-soft);
+    color: #005b5b;
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 0.86rem;
+  }
+
+  .guide-roast-link {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid #f0e7db;
+    font-size: 0.86rem;
+  }
+
+  .guide-roast-link span {
+    color: var(--ink-muted);
+  }
+
+  .guide-roast-link a {
+    font-weight: 700;
+    color: var(--accent-copper);
+  }
+
+  @media (max-width: 820px) {
+    .calc-controls,
+    .calc-outputs,
+    .guide-specs {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
