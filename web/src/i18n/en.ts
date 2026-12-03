@@ -53,7 +53,7 @@ export const en = {
     name: 'BurrFect',
     tagline: 'Specialty Coffee, Precision Roasted',
     shortDesc:
-      'Small-batch organic and Fairtrade specialty coffee roasted in Canada, rested to peak aroma, with free shipping on orders over $100.',
+      'Small-batch single-origin specialty coffee roasted in Canada, rested to peak aroma, with free shipping on orders over $100.',
     copyright: '© 2026 BurrFect Coffee Roasters. Designed by Patrick Eid. All Rights Reserved.',
     location: 'Roasted in Canada',
     email: 'hello@burrfect.ca',
@@ -70,7 +70,7 @@ export const en = {
     wholesale: 'Wholesale & Cafes',
   },
   hero: {
-    eyebrow: 'HACCP · Organic · Fairtrade Certified',
+    eyebrow: 'SMALL-BATCH SINGLE ORIGIN ROASTED IN CANADA | BURRFECT.CA',
     title: 'From Farmers to Your Cup, Precision in Every Roast.',
     subtitle:
       'Small-batch single-origin coffees roasted to order, rested through their optimal degassing window, with free shipping across Canada on orders over $100.',
@@ -98,10 +98,10 @@ export const en = {
       'Monthly, bi-weekly, or weekly cadence',
       'Pause, resume, or swap roasts anytime',
     ],
-    originEyebrow: 'Direct & Ethical Sourcing',
-    originTitle: 'Traceable Harvests, Certified Quality',
+    originEyebrow: 'Traceable Single-Origin Sourcing',
+    originTitle: 'Small-Batch Single-Origin Harvests',
     originBody:
-      'Every lot starts with ripe hand-picked cherries and transparent farmer pricing. From green-bean arrival to sealed valve bag, our roastery operates under strict third-party food-safety, organic, and Fairtrade standards.',
+      'Every lot starts with ripe hand-picked cherries from dedicated smallholder farms and cooperatives. We source rotating seasonal green coffees, roast in small batches in Canada, and seal each bag at peak freshness.',
     craftEyebrow: 'The BurrFect Philosophy',
     craftTitle: 'Precision Grinding Meets Small-Batch Roasting',
     craftBody:
@@ -110,24 +110,24 @@ export const en = {
     storyCta: 'Read Our Story',
     certifications: [
       {
-        code: 'HACCP',
-        issuer: 'Certified by SGS',
-        detail: 'Rigorous food-safety controls from green bean intake through roasting and sealing.',
+        code: 'Small-Batch',
+        issuer: 'Roasted in Canada',
+        detail: 'Every single-origin lot is profiled and roasted fresh to order in small batches for clarity and sweetness.',
       },
       {
-        code: 'Organic',
-        issuer: 'Ecocert Canada',
-        detail: 'Cultivated without synthetic pesticides or chemical fertilizers for pure terroir.',
+        code: 'Single Origin',
+        issuer: 'Traceable Micro-Lots',
+        detail: 'Rotating seasonal harvests sourced from named farms, families, and women-led cooperatives.',
       },
       {
-        code: 'Fairtrade',
-        issuer: 'Fairtrade Canada',
-        detail: 'Transparent pricing that invests directly in coffee farming communities.',
+        code: 'Peak Freshness',
+        issuer: 'Optimal Degassing',
+        detail: 'Rested through its ideal degassing window and sealed in one-way valve bags right before dispatch.',
       },
       {
         code: 'Free Shipping',
         issuer: 'Orders Over $100',
-        detail: 'Rested through optimal degassing and shipped free across Canada on orders exceeding $100 ($9.95 flat rate below).',
+        detail: 'Shipped across Canada — free on orders exceeding $100 ($9.95 flat rate below).',
       },
     ],
     newsletterTitle: 'First Access to Seasonal Micro-Lots',
@@ -602,9 +602,9 @@ export const en = {
         'We always recommend whole bean paired with a flat-burr grinder for maximum aromatics. If you do not have a grinder yet, we freshly grind to order for espresso, V60 pour-over, drip, or French press right before sealing.',
     },
     {
-      question: 'Are BurrFect coffees certified Organic and Fairtrade?',
+      question: 'How are BurrFect coffees sourced?',
       answer:
-        'Yes. Our facility and sourcing program carry HACCP certification (SGS), Organic certification (Ecocert Canada), and Fairtrade certification (Fairtrade Canada).',
+        'We roast rotating small-batch single-origin lots in Canada from traceable farms, family estates, and cooperatives. Any lot-specific certification (such as Rainforest Alliance on our Mexico Chiapas Nantic RFA lot) is listed directly on that coffee’s page.',
     },
     {
       question: 'Do you supply cafes, restaurants, and offices?',
