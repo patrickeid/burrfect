@@ -53,10 +53,13 @@ const pageDesc = description ?? t.brand.shortDesc;
           <a href="/subscribe" class={activeNav === 'subscribe' ? 'active' : ''}>{t.nav.subscribe}</a>
           <a href="/brew-guides" class={activeNav === 'brew-guides' ? 'active' : ''}>{t.nav.brewGuides}</a>
           <a href="/about" class={activeNav === 'about' ? 'active' : ''}>{t.nav.about}</a>
+          <a href="/account" class={`nav-account-mobile ${activeNav === 'account' ? 'active' : ''}`}>
+            {user ? `Account (${user.firstName})` : 'Sign In / Account'}
+          </a>
         </nav>
 
         <div class="header-actions">
-          <a href="/account" class="icon-pill-btn" aria-label="Account Dashboard">
+          <a href="/account" class="icon-pill-btn header-account-btn" aria-label="Account Dashboard">
             <span>{user ? `${user.firstName}` : t.nav.signIn}</span>
           </a>
           <button type="button" class="icon-pill-btn" id="open-cart-btn" aria-label="Open coffee bag">
@@ -69,9 +72,13 @@ const pageDesc = description ?? t.brand.shortDesc;
             id="mobile-menu-btn"
             aria-label="Toggle menu"
             aria-expanded="false"
+            aria-controls="primary-nav"
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <svg class="icon-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round" />
+            </svg>
+            <svg class="icon-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M6 6l12 12M18 6L6 18" stroke-linecap="round" />
             </svg>
           </button>
         </div>
@@ -91,7 +98,7 @@ const pageDesc = description ?? t.brand.shortDesc;
               {t.brand.shortDesc}
             </p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">
-              <span class="badge" style="background:rgba(255,255,255,0.08);color:#e6d9c8;letter-spacing:0.04em;">
+              <span class="badge" style="background:rgba(255,255,255,0.08);color:#e6d9c8;letter-spacing:0.04em;text-align:left;">
                 SMALL-BATCH SINGLE ORIGIN ROASTED IN CANADA | BURRFECT.CA
               </span>
             </div>
@@ -251,7 +258,16 @@ const pageDesc = description ?? t.brand.shortDesc;
           window.__burrfectToastTimer = setTimeout(() => el.classList.remove('visible'), 2800);
         };
 
+        const closeMobileNav = () => {
+          const navEl = document.getElementById('primary-nav');
+          const mobileBtn = document.getElementById('mobile-menu-btn');
+          navEl?.classList.remove('open');
+          mobileBtn?.setAttribute('aria-expanded', 'false');
+        };
+
         const openCart = () => {
+          closeMobileNav();
+          document.body.classList.add('drawer-open');
           document.getElementById('cart-backdrop')?.classList.add('open');
           const drawer = document.getElementById('cart-drawer');
           if (drawer) {
@@ -261,6 +277,7 @@ const pageDesc = description ?? t.brand.shortDesc;
         };
 
         const closeCart = () => {
+          document.body.classList.remove('drawer-open');
           document.getElementById('cart-backdrop')?.classList.remove('open');
           const drawer = document.getElementById('cart-drawer');
           if (drawer) {
@@ -418,15 +435,28 @@ const pageDesc = description ?? t.brand.shortDesc;
         document.getElementById('cart-backdrop')?.addEventListener('click', closeCart);
 
         document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape') closeCart();
+          if (e.key === 'Escape') {
+            closeCart();
+            closeMobileNav();
+          }
         });
 
         // Mobile nav toggle
         const mobileBtn = document.getElementById('mobile-menu-btn');
         const navEl = document.getElementById('primary-nav');
-        mobileBtn?.addEventListener('click', () => {
+        mobileBtn?.addEventListener('click', (e) => {
+          e.stopPropagation();
           const open = navEl?.classList.toggle('open');
           mobileBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        navEl?.querySelectorAll('a').forEach((link) => {
+          link.addEventListener('click', closeMobileNav);
+        });
+        document.addEventListener('click', (e) => {
+          if (!navEl?.classList.contains('open')) return;
+          if (!e.target.closest('.site-header')) {
+            closeMobileNav();
+          }
         });
 
         // Quick-add buttons on cards

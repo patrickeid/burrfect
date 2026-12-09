@@ -482,6 +482,14 @@ const user = await getSessionUser(Astro.cookies);
     padding: 18px 0 6px;
   }
 
+  .sub-steps-col,
+  .sub-summary-col,
+  .builder-card,
+  .summary-card,
+  .roast-option-meta {
+    min-width: 0;
+  }
+
   @media (max-width: 960px) {
     .sub-builder-grid,
     .roast-picker-grid,
@@ -490,6 +498,54 @@ const user = await getSessionUser(Astro.cookies);
     }
     .sub-summary-col {
       position: static;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .builder-card,
+    .summary-card {
+      padding: 18px 16px;
+    }
+
+    .builder-card h2 {
+      font-size: 1.28rem;
+      margin-bottom: 14px;
+    }
+
+    .roast-option {
+      flex-direction: row;
+      align-items: center;
+      text-align: left;
+      gap: 14px;
+      padding: 12px;
+    }
+
+    .roast-option-bag {
+      width: 76px;
+      flex-shrink: 0;
+      margin-bottom: 0;
+    }
+
+    .roast-option-meta {
+      flex: 1;
+    }
+
+    .roast-option-price {
+      justify-content: flex-start;
+    }
+
+    .freq-option {
+      padding: 13px 14px;
+    }
+
+    .summary-row {
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .summary-total {
+      flex-wrap: wrap;
+      gap: 10px;
     }
   }
 </style>
