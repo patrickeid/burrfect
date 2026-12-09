@@ -14,6 +14,14 @@ const { title, description, activeNav } = Astro.props;
 const t = getDictionary();
 const user = await getSessionUser(Astro.cookies);
 const interacEmail = getInteracEmail();
+const addressAutocompleteEnabled = Boolean(
+  String(
+    process.env.PUBLIC_GEOAPIFY_API_KEY ||
+      import.meta.env.PUBLIC_GEOAPIFY_API_KEY ||
+      process.env.GEOAPIFY_API_KEY ||
+      ''
+  ).trim()
+);
 const pageTitle = title.includes('BurrFect') ? title : `${title} — ${t.brand.name}`;
 const pageDesc = description ?? t.brand.shortDesc;
 ---
@@ -39,6 +47,7 @@ const pageDesc = description ?? t.brand.shortDesc;
     data-user-email={user?.email ?? ''}
     data-user-name={user ? `${user.firstName} ${user.lastName}` : ''}
     data-interac-email={interacEmail}
+    data-address-autocomplete={addressAutocompleteEnabled ? 'true' : 'false'}
   >
     <div class="announcement-bar">
       <span>FREE ETOBICOKE PICKUP ($0)</span> &middot; Free Canadian Shipping over $100 &middot; Save <span>10%</span> on Monthly 340g Subscriptions
@@ -197,13 +206,15 @@ const pageDesc = description ?? t.brand.shortDesc;
 
           <div class="form-group" id="cart-shipping-addr-group" style="margin-bottom:12px;">
             <label for="cart-shipping-addr">{t.cart.shippingAddressLabel}</label>
-            <input
-              id="cart-shipping-addr"
-              type="text"
-              class="input"
-              placeholder="123 Queen St W, Toronto, ON M5H 2M9"
-              autocomplete="street-address"
-            />
+            <div class="address-autocomplete-wrap">
+              <input
+                id="cart-shipping-addr"
+                type="text"
+                class="input"
+                placeholder="123 Queen St W, Toronto, ON M5H 2M9"
+                autocomplete="street-address"
+              />
+            </div>
           </div>
 
           <div id="cart-pickup-group" style="display:none;">
@@ -764,6 +775,218 @@ const pageDesc = description ?? t.brand.shortDesc;
             checkoutBtn.disabled = false;
             syncCheckoutTotals();
           }
+        });
+
+        // Reusable Canadian Address Autocomplete (Geoapify via /api/address-autocomplete, Canada-only)
+        const attachAddressAutocomplete = (inputEl, options = {}) => {
+          const enabled = document.body.dataset.addressAutocomplete === 'true';
+          if (!inputEl || !enabled) {
+            return { close: () => {} };
+          }
+
+          const wrap = inputEl.closest('.address-autocomplete-wrap') || inputEl.parentElement;
+          if (!wrap) return { close: () => {} };
+
+          const listId = `${inputEl.id || 'addr'}-suggestions`;
+          const listEl = document.createElement('ul');
+          listEl.id = listId;
+          listEl.className = 'address-autocomplete-list';
+          listEl.setAttribute('role', 'listbox');
+          listEl.setAttribute('aria-label', 'Canadian address suggestions');
+          wrap.appendChild(listEl);
+
+          inputEl.setAttribute('role', 'combobox');
+          inputEl.setAttribute('aria-autocomplete', 'list');
+          inputEl.setAttribute('aria-expanded', 'false');
+          inputEl.setAttribute('aria-controls', listId);
+          inputEl.setAttribute('autocomplete', 'off');
+
+          let items = [];
+          let activeIndex = -1;
+          let debounceTimer = null;
+          let controller = null;
+          let lastSelectedValue = '';
+
+          const isEnabled = () =>
+            typeof options.isEnabled === 'function' ? Boolean(options.isEnabled()) : true;
+
+          const close = () => {
+            items = [];
+            activeIndex = -1;
+            listEl.innerHTML = '';
+            listEl.classList.remove('open');
+            inputEl.setAttribute('aria-expanded', 'false');
+            inputEl.removeAttribute('aria-activedescendant');
+          };
+
+          const setActive = (nextIdx) => {
+            if (!items.length) {
+              activeIndex = -1;
+              inputEl.removeAttribute('aria-activedescendant');
+              return;
+            }
+            activeIndex = ((nextIdx % items.length) + items.length) % items.length;
+            const optionEls = listEl.querySelectorAll('.address-autocomplete-option');
+            optionEls.forEach((el, idx) => {
+              const isAct = idx === activeIndex;
+              el.classList.toggle('active', isAct);
+              el.setAttribute('aria-selected', isAct ? 'true' : 'false');
+              if (isAct) {
+                inputEl.setAttribute('aria-activedescendant', el.id);
+                el.scrollIntoView({ block: 'nearest' });
+              }
+            });
+          };
+
+          const selectItem = (item) => {
+            if (!item) return;
+            const formatted = item.formatted || '';
+            lastSelectedValue = formatted;
+            inputEl.value = formatted;
+            close();
+            inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+          };
+
+          const renderSuggestions = (results) => {
+            items = results;
+            activeIndex = -1;
+            listEl.innerHTML = '';
+            if (!results.length) {
+              close();
+              return;
+            }
+
+            results.forEach((item, idx) => {
+              const li = document.createElement('li');
+              li.setAttribute('role', 'presentation');
+
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.id = `${listId}-opt-${idx}`;
+              btn.className = 'address-autocomplete-option';
+              btn.setAttribute('role', 'option');
+              btn.setAttribute('aria-selected', 'false');
+
+              const primary = document.createElement('span');
+              primary.className = 'address-autocomplete-primary';
+              primary.textContent = item.address_line1 || item.formatted;
+              btn.appendChild(primary);
+
+              if (item.address_line2 && item.address_line2 !== item.address_line1) {
+                const secondary = document.createElement('span');
+                secondary.className = 'address-autocomplete-secondary';
+                secondary.textContent = item.address_line2;
+                btn.appendChild(secondary);
+              }
+
+              btn.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                selectItem(item);
+              });
+              btn.addEventListener('click', () => {
+                selectItem(item);
+              });
+
+              li.appendChild(btn);
+              listEl.appendChild(li);
+            });
+
+            listEl.classList.add('open');
+            inputEl.setAttribute('aria-expanded', 'true');
+          };
+
+          const fetchSuggestions = async (query) => {
+            if (controller) controller.abort();
+            controller = new AbortController();
+            try {
+              const url = `/api/address-autocomplete?text=${encodeURIComponent(query)}`;
+              const resp = await fetch(url, {
+                signal: controller.signal,
+                headers: { Accept: 'application/json' },
+              });
+              if (!resp.ok) {
+                close();
+                return;
+              }
+              const data = await resp.json();
+              const rawList = Array.isArray(data?.results) ? data.results : [];
+              const normalized = rawList
+                .map((r) => ({
+                  formatted: String(r?.formatted || '').trim(),
+                  address_line1: String(r?.address_line1 || '').trim(),
+                  address_line2: String(r?.address_line2 || '').trim(),
+                }))
+                .filter((r) => r.formatted.length > 0);
+              if (isEnabled() && inputEl.value.trim().length >= 3) {
+                renderSuggestions(normalized);
+              } else {
+                close();
+              }
+            } catch (err) {
+              if (err?.name !== 'AbortError') close();
+            }
+          };
+
+          inputEl.addEventListener('input', () => {
+            clearTimeout(debounceTimer);
+            const q = inputEl.value.trim();
+            if (!isEnabled() || q.length < 3) {
+              if (controller) controller.abort();
+              close();
+              return;
+            }
+            if (q === lastSelectedValue) {
+              close();
+              return;
+            }
+            lastSelectedValue = '';
+            debounceTimer = setTimeout(() => {
+              fetchSuggestions(q);
+            }, 250);
+          });
+
+          inputEl.addEventListener('keydown', (e) => {
+            if (!listEl.classList.contains('open')) return;
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              setActive(activeIndex + 1);
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              setActive(activeIndex <= 0 ? items.length - 1 : activeIndex - 1);
+            } else if (e.key === 'Enter') {
+              if (activeIndex >= 0 && items[activeIndex]) {
+                e.preventDefault();
+                selectItem(items[activeIndex]);
+              }
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              e.stopPropagation();
+              close();
+            }
+          });
+
+          document.addEventListener('click', (e) => {
+            if (!wrap.contains(e.target)) {
+              close();
+            }
+          });
+
+          return { close };
+        };
+
+        window.BurrFectAddressAutocomplete = {
+          attach: attachAddressAutocomplete,
+        };
+
+        const cartAddrAutocomplete = attachAddressAutocomplete(
+          document.getElementById('cart-shipping-addr'),
+          { isEnabled: () => getCartFulfillment() === 'shipping' }
+        );
+
+        document.querySelectorAll('input[name="cartFulfillment"]').forEach((radio) => {
+          radio.addEventListener('change', () => {
+            if (getCartFulfillment() !== 'shipping') cartAddrAutocomplete.close();
+          });
         });
 
         renderCart();

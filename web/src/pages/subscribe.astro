@@ -118,13 +118,15 @@ const interacEmail = getInteracEmail();
 
             <div class="form-group" id="sub-shipping-addr-group" style="margin-bottom:14px;">
               <label for="sub-shipping-addr">Delivery Address</label>
-              <input
-                id="sub-shipping-addr"
-                type="text"
-                class="input"
-                placeholder="123 Queen St W, Toronto, ON M5H 2M9"
-                autocomplete="street-address"
-              />
+              <div class="address-autocomplete-wrap">
+                <input
+                  id="sub-shipping-addr"
+                  type="text"
+                  class="input"
+                  placeholder="123 Queen St W, Toronto, ON M5H 2M9"
+                  autocomplete="street-address"
+                />
+              </div>
             </div>
 
             <div id="sub-pickup-group" style="display:none;">
@@ -354,9 +356,18 @@ const interacEmail = getInteracEmail();
       }
     };
 
+    const subAddrAutocomplete = window.BurrFectAddressAutocomplete?.attach(addrEl, {
+      isEnabled: () => getSelection().fulfillmentMethod === 'shipping',
+    });
+
     roastLabels.forEach((el) => el.addEventListener('click', () => setTimeout(syncSummary, 0)));
     freqLabels.forEach((el) => el.addEventListener('click', () => setTimeout(syncSummary, 0)));
-    document.querySelectorAll('input[name="subFulfillment"]').forEach((r) => r.addEventListener('change', syncSummary));
+    document.querySelectorAll('input[name="subFulfillment"]').forEach((r) =>
+      r.addEventListener('change', () => {
+        if (getSelection().fulfillmentMethod !== 'shipping') subAddrAutocomplete?.close();
+        syncSummary();
+      })
+    );
     document.querySelectorAll('input[name="subPayment"]').forEach((r) => r.addEventListener('change', syncSummary));
     grindEl?.addEventListener('change', syncSummary);
     bagsEl?.addEventListener('change', syncSummary);

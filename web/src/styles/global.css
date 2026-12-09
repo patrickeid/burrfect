@@ -920,6 +920,74 @@ textarea.input {
   margin-bottom: 12px;
 }
 
+/* Canadian Address Autocomplete Dropdown */
+.address-autocomplete-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+}
+
+.address-autocomplete-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 140;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: #fff;
+  border: 1.5px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  max-height: 236px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  width: 100%;
+  max-width: 100%;
+  display: none;
+}
+
+.address-autocomplete-list.open {
+  display: block;
+}
+
+.address-autocomplete-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.35;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.address-autocomplete-option:hover,
+.address-autocomplete-option.active {
+  background: var(--accent-teal-soft);
+  color: var(--ink-primary);
+}
+
+.address-autocomplete-primary {
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--ink-primary);
+}
+
+.address-autocomplete-secondary {
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
 .order-confirm-card {
   background: #fff;
   border: 1.5px solid var(--border-subtle);
