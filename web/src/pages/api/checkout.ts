@@ -52,12 +52,21 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       );
     }
 
+    if (fulfillmentMethod === 'shipping' && !rawShippingAddress) {
+      return new Response(
+        JSON.stringify({
+          error: 'Please enter a delivery address for Canadian shipping, or choose Free Local Etobicoke Pickup.',
+        }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
     const shippingAddress =
       fulfillmentMethod === 'pickup'
         ? pickupNote
           ? `Local Etobicoke Pickup — ${pickupNote}`
           : 'Local Etobicoke Pickup'
-        : rawShippingAddress || 'Canadian Standard Delivery';
+        : rawShippingAddress;
 
     const validatedItems = [];
     let subtotalCents = 0;
