@@ -2,10 +2,12 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { formatCad, getDictionary } from '@/i18n';
 import { getSessionUser } from '@/lib/auth';
+import { isAdminUser } from '@/lib/admin';
 import { getDb, type OrderItemRow, type OrderRow, type SubscriptionRow } from '@/lib/db';
 
 const t = getDictionary();
 const user = await getSessionUser(Astro.cookies);
+const showAdminLink = isAdminUser(user);
 const recentOrderParam = Astro.url.searchParams.get('order');
 
 const GRIND_LABELS: Record<string, string> = {
@@ -118,9 +120,16 @@ if (user) {
         </p>
       </div>
       {user && (
-        <button type="button" id="signout-btn" class="btn btn-outline-light">
-          {t.account.signOutBtn}
-        </button>
+        <div class="banner-actions">
+          {showAdminLink && (
+            <a href="/admin" class="btn btn-teal">
+              Roastery Admin &rarr;
+            </a>
+          )}
+          <button type="button" id="signout-btn" class="btn btn-outline-light">
+            {t.account.signOutBtn}
+          </button>
+        </div>
       )}
     </div>
   </section>
@@ -505,6 +514,13 @@ if (user) {
     flex-wrap: wrap;
   }
 
+  .banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
   .auth-layout {
     display: grid;
     grid-template-columns: 1.1fr 0.9fr;
@@ -807,7 +823,13 @@ if (user) {
       gap: 14px;
     }
 
-    .banner-flex #signout-btn {
+    .banner-actions {
+      width: 100%;
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .banner-actions .btn {
       width: 100%;
     }
 

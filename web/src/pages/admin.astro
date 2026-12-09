@@ -1,0 +1,1438 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { formatCad } from '@/i18n';
+import { getAdminAccess } from '@/lib/admin';
+import { getDb, type OrderItemRow, type OrderRow, type SubscriptionRow } from '@/lib/db';
+
+const access = await getAdminAccess(Astro.cookies);
+const wantsUnlock = access.passwordFallbackEnabled && Astro.url.searchParams.has('unlock');
+
+if (!access.authorized && !wantsUnlock) {
+  return Astro.redirect('/account');
+}
+
+const GRIND_LABELS: Record<string, string> = {
+  'whole-bean': 'Whole Bean',
+  espresso: 'Espresso',
+  pourover: 'Pour-Over / V60',
+  drip: 'Drip',
+  'french-press': 'French Press',
+};
+
+const FREQ_LABELS: Record<string, string> = {
+  monthly: 'Monthly',
+  biweekly: 'Every 2 Weeks',
+  weekly: 'Weekly',
+};
+
+const BUSINESS_TYPE_LABELS: Record<string, string> = {
+  cafe: 'Cafe / Espresso Bar',
+  restaurant: 'Restaurant',
+  office: 'Office Program',
+  equipment: 'Grinder / Equipment',
+};
+
+const STATUS_META: Record<
+  string,
+  { label: string; badgeClass: string; nextStatus: string | null; nextLabel: string | null }
+> = {
+  pending: {
+    label: 'Pending',
+    badgeClass: 'badge-amber',
+    nextStatus: 'roasted',
+    nextLabel: 'Mark Roasted',
+  },
+  paid: {
+    label: 'Paid · To Roast',
+    badgeClass: 'badge-amber',
+    nextStatus: 'roasted',
+    nextLabel: 'Mark Roasted',
+  },
+  roasted: {
+    label: 'Roasted',
+    badgeClass: 'badge-copper',
+    nextStatus: 'shipped',
+    nextLabel: 'Mark Shipped',
+  },
+  shipped: {
+    label: 'Shipped',
+    badgeClass: 'badge-teal',
+    nextStatus: 'delivered',
+    nextLabel: 'Mark Delivered',
+  },
+  delivered: {
+    label: 'Delivered',
+    badgeClass: 'badge-success',
+    nextStatus: null,
+    nextLabel: null,
+  },
+  cancelled: {
+    label: 'Cancelled',
+    badgeClass: 'badge-danger',
+    nextStatus: null,
+    nextLabel: null,
+  },
+};
+
+interface AdminSubscriptionRow extends SubscriptionRow {
+  first_name: string;
+  last_name: string;
+  user_email: string;
+  user_phone: string;
+}
+
+interface WholesaleInquiryRow {
+  id: number;
+  business_name: string;
+  contact_name: string;
+  email: string;
+  phone: string;
+  business_type: string;
+  weekly_volume: string;
+  message: string;
+  created_at: string;
+}
+
+interface RoastBatchEntry {
+  productName: string;
+  totalBags340: number;
+  totalBagsOther: number;
+  totalBagsAll: number;
+  roastedGrams: number;
+  greenEstimateGrams: number;
+  nextRoastDate: string;
+  subscriberCount: number;
+  grinds: Array<{ label: string; bags: number }>;
+}
+
+let orders: Array<OrderRow & { items: OrderItemRow[] }> = [];
+let subscriptions: AdminSubscriptionRow[] = [];
+let inquiries: WholesaleInquiryRow[] = [];
+let roastBatches: RoastBatchEntry[] = [];
+let openOrderQueue: Array<{ key: string; productName: string; grind: string; bagSize: string; bags: number }> = [];
+
+let totalRevenueCents = 0;
+let totalOrdersCount = 0;
+let toRoastOrdersCount = 0;
+let activeSubsCount = 0;
+let active340SubsCount = 0;
+let activeRecurring340Bags = 0;
+const isTursoCloud = Boolean((process.env.TURSO_DATABASE_URL || import.meta.env?.TURSO_DATABASE_URL || '').trim());
+
+if (access.authorized) {
+  const db = await getDb();
+
+  const [ordersRes, itemsRes, subsRes, inquiriesRes] = await Promise.all([
+    db.execute('SELECT * FROM orders ORDER BY created_at DESC, id DESC'),
+    db.execute('SELECT * FROM order_items ORDER BY order_id DESC, id ASC'),
+    db.execute(`
+      SELECT s.*, u.first_name, u.last_name, u.email AS user_email, u.phone AS user_phone
+      FROM subscriptions s
+      JOIN users u ON u.id = s.user_id
+      ORDER BY CASE s.status WHEN 'active' THEN 0 WHEN 'paused' THEN 1 ELSE 2 END, s.next_roast_date ASC, s.created_at DESC
+    `),
+    db.execute('SELECT * FROM wholesale_inquiries ORDER BY created_at DESC, id DESC'),
+  ]);
+
+  const itemsByOrder = new Map<number, OrderItemRow[]>();
+  for (const rawItem of itemsRes.rows) {
+    const item = rawItem as unknown as OrderItemRow;
+    const oid = Number(item.order_id);
+    const list = itemsByOrder.get(oid) ?? [];
+    list.push({
+      ...item,
+      id: Number(item.id),
+      order_id: oid,
+      quantity: Number(item.quantity),
+      unit_price_cents: Number(item.unit_price_cents),
+      line_total_cents: Number(item.line_total_cents),
+    });
+    itemsByOrder.set(oid, list);
+  }
+
+  orders = ordersRes.rows.map((raw) => {
+    const o = raw as unknown as OrderRow;
+    const id = Number(o.id);
+    return {
+      ...o,
+      id,
+      user_id: o.user_id !== null ? Number(o.user_id) : null,
+      subtotal_cents: Number(o.subtotal_cents),
+      shipping_cents: Number(o.shipping_cents),
+      total_cents: Number(o.total_cents),
+      status: String(o.status || 'pending').toLowerCase(),
+      items: itemsByOrder.get(id) ?? [],
+    };
+  });
+
+  subscriptions = subsRes.rows.map((raw) => {
+    const s = raw as unknown as AdminSubscriptionRow;
+    return {
+      ...s,
+      id: Number(s.id),
+      user_id: Number(s.user_id),
+      bags_per_delivery: Number(s.bags_per_delivery),
+      unit_price_cents: Number(s.unit_price_cents),
+      status: String(s.status || 'active').toLowerCase(),
+    };
+  });
+
+  inquiries = inquiriesRes.rows.map((raw) => {
+    const q = raw as unknown as WholesaleInquiryRow;
+    return {
+      ...q,
+      id: Number(q.id),
+    };
+  });
+
+  totalOrdersCount = orders.length;
+  totalRevenueCents = orders
+    .filter((o) => o.status !== 'cancelled')
+    .reduce((sum, o) => sum + o.total_cents, 0);
+  toRoastOrdersCount = orders.filter((o) => o.status === 'pending' || o.status === 'paid').length;
+
+  const activeSubs = subscriptions.filter((s) => s.status === 'active');
+  activeSubsCount = activeSubs.length;
+  active340SubsCount = activeSubs.filter((s) => s.bag_size === '340g').length;
+  activeRecurring340Bags = activeSubs
+    .filter((s) => s.bag_size === '340g')
+    .reduce((sum, s) => sum + s.bags_per_delivery, 0);
+
+  // Group active subscriptions by coffee origin & grind for Roast Batch Summary
+  const batchMap = new Map<
+    string,
+    {
+      productName: string;
+      totalBags340: number;
+      totalBagsOther: number;
+      totalBagsAll: number;
+      roastedGrams: number;
+      nextRoastDate: string;
+      subscriberCount: number;
+      grindMap: Map<string, number>;
+    }
+  >();
+
+  for (const sub of activeSubs) {
+    const key = sub.product_name;
+    let entry = batchMap.get(key);
+    if (!entry) {
+      entry = {
+        productName: sub.product_name,
+        totalBags340: 0,
+        totalBagsOther: 0,
+        totalBagsAll: 0,
+        roastedGrams: 0,
+        nextRoastDate: sub.next_roast_date,
+        subscriberCount: 0,
+        grindMap: new Map(),
+      };
+      batchMap.set(key, entry);
+    }
+
+    const qty = sub.bags_per_delivery;
+    entry.totalBagsAll += qty;
+    if (sub.bag_size === '340g') {
+      entry.totalBags340 += qty;
+    } else {
+      entry.totalBagsOther += qty;
+    }
+    entry.roastedGrams += qty * (sub.bag_size === '1kg' ? 1000 : 340);
+    entry.subscriberCount += 1;
+    if (sub.next_roast_date && (!entry.nextRoastDate || sub.next_roast_date < entry.nextRoastDate)) {
+      entry.nextRoastDate = sub.next_roast_date;
+    }
+
+    const grindLabel = GRIND_LABELS[sub.grind_type] ?? sub.grind_type;
+    const grindKey = sub.bag_size === '340g' ? grindLabel : `${grindLabel} (${sub.bag_size})`;
+    entry.grindMap.set(grindKey, (entry.grindMap.get(grindKey) ?? 0) + qty);
+  }
+
+  roastBatches = Array.from(batchMap.values())
+    .map((entry) => ({
+      productName: entry.productName,
+      totalBags340: entry.totalBags340,
+      totalBagsOther: entry.totalBagsOther,
+      totalBagsAll: entry.totalBagsAll,
+      roastedGrams: entry.roastedGrams,
+      greenEstimateGrams: Math.round(entry.roastedGrams / 0.85),
+      nextRoastDate: entry.nextRoastDate,
+      subscriberCount: entry.subscriberCount,
+      grinds: Array.from(entry.grindMap.entries())
+        .map(([label, bags]) => ({ label, bags }))
+        .sort((a, b) => b.bags - a.bags),
+    }))
+    .sort((a, b) => b.totalBagsAll - a.totalBagsAll || a.productName.localeCompare(b.productName));
+
+  // Also summarize unroasted open orders (pending / paid)
+  const queueMap = new Map<
+    string,
+    { key: string; productName: string; grind: string; bagSize: string; bags: number }
+  >();
+  for (const order of orders) {
+    if (order.status !== 'pending' && order.status !== 'paid') continue;
+    for (const item of order.items) {
+      const grind = GRIND_LABELS[item.grind_type] ?? item.grind_type;
+      const key = `${item.product_name}|${grind}|${item.bag_size}`;
+      const existing = queueMap.get(key);
+      if (existing) {
+        existing.bags += item.quantity;
+      } else {
+        queueMap.set(key, {
+          key,
+          productName: item.product_name,
+          grind,
+          bagSize: item.bag_size,
+          bags: item.quantity,
+        });
+      }
+    }
+  }
+  openOrderQueue = Array.from(queueMap.values()).sort((a, b) => b.bags - a.bags);
+}
+---
+
+<BaseLayout
+  title="Roastery Admin Dashboard"
+  description="BurrFect roastery orders, roast batch summary, active subscriptions, and wholesale inquiries."
+  activeNav="account"
+>
+  {!access.authorized ? (
+    <>
+      <section class="page-banner">
+        <div class="container">
+          <span class="eyebrow" style="color:#e5a574;">ROASTERY OPERATIONS</span>
+          <h1>Admin Passkey Access</h1>
+          <p>Enter your BurrFect roastery admin password or sign in with your authorized admin account.</p>
+        </div>
+      </section>
+
+      <section class="section" style="padding-top:44px;">
+        <div class="container">
+          <div class="unlock-card">
+            <h2 style="font-size:1.5rem;margin-bottom:8px;">Unlock Roastery Admin</h2>
+            <p style="color:var(--ink-secondary);font-size:0.92rem;margin-bottom:18px;">
+              Protected by your server <code>ADMIN_PASSWORD</code> environment variable.
+            </p>
+            <div id="admin-unlock-feedback"></div>
+            <form id="admin-unlock-form">
+              <div class="form-group">
+                <label for="admin-pass-input">Admin Password</label>
+                <input
+                  id="admin-pass-input"
+                  type="password"
+                  class="input"
+                  placeholder="Enter roastery admin password"
+                  required
+                  autocomplete="current-password"
+                />
+              </div>
+              <button type="submit" id="admin-unlock-btn" class="btn btn-primary" style="width:100%;">
+                Unlock Dashboard
+              </button>
+            </form>
+            <div style="margin-top:16px;text-align:center;">
+              <a href="/account" style="font-size:0.88rem;color:var(--accent-teal);font-weight:700;text-decoration:underline;">
+                &larr; Sign in via Account Dashboard instead
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </>
+  ) : (
+    <>
+      <section class="page-banner">
+        <div class="container admin-banner-flex">
+          <div>
+            <span class="eyebrow" style="color:#e5a574;">ROASTERY OPERATIONS</span>
+            <h1>Admin Orders &amp; Roast View</h1>
+            <p>
+              {access.viaEmail && access.user
+                ? `Signed in as ${access.user.email}`
+                : 'Unlocked via Admin Passkey'}
+              {' · '}
+              {isTursoCloud ? 'Connected to Turso Cloud SQLite' : 'Connected to Local SQLite'}
+            </p>
+          </div>
+          <div class="admin-banner-actions">
+            <a href="/account" class="btn btn-outline-light btn-sm">&larr; Account</a>
+            <button type="button" id="admin-refresh-btn" class="btn btn-teal btn-sm">Refresh Data</button>
+            {access.viaPassword && (
+              <button type="button" id="admin-lock-btn" class="btn btn-outline-light btn-sm">Lock Admin</button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <section class="section" style="padding-top:40px;">
+        <div class="container">
+          <!-- Roastery Summary KPI Strip -->
+          <div class="grid-4 admin-kpi-grid">
+            <div class="kpi-card kpi-highlight">
+              <span class="kpi-label">Total Revenue</span>
+              <strong class="kpi-value">{formatCad(totalRevenueCents)}</strong>
+              <span class="kpi-sub">Excluding cancelled orders (CAD)</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Total Orders</span>
+              <strong class="kpi-value">{totalOrdersCount}</strong>
+              <span class="kpi-sub">
+                <strong id="kpi-to-roast-count">{toRoastOrdersCount}</strong> awaiting roast
+              </span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Active 340g Subscriptions</span>
+              <strong class="kpi-value">{active340SubsCount}</strong>
+              <span class="kpi-sub">
+                {activeRecurring340Bags} × 340g bags / cycle ({activeSubsCount} total active)
+              </span>
+            </div>
+            <a href="#wholesale-section" class="kpi-card kpi-link-card">
+              <span class="kpi-label">Wholesale Inquiries</span>
+              <strong class="kpi-value">{inquiries.length}</strong>
+              <span class="kpi-sub">Cafe &amp; partner leads &rarr;</span>
+            </a>
+          </div>
+
+          <!-- Quick Roast Batch Summary -->
+          <section class="admin-section" id="roast-batch-section">
+            <div class="admin-section-head">
+              <div>
+                <span class="eyebrow">Roast Production Planner</span>
+                <h2>Roast Batch Summary</h2>
+                <p class="admin-section-sub">
+                  Active subscriptions grouped by coffee origin and grind so you know exactly how many 340g bags to roast.
+                </p>
+              </div>
+              <div class="batch-totals-pill">
+                <span>Total Recurring 340g Bags:</span>
+                <strong>{activeRecurring340Bags} bags</strong>
+              </div>
+            </div>
+
+            {roastBatches.length === 0 ? (
+              <div class="empty-box">No active subscriptions in the roast queue yet.</div>
+            ) : (
+              <div class="roast-batch-grid">
+                {roastBatches.map((batch) => (
+                  <article class="roast-batch-card">
+                    <div class="roast-batch-top">
+                      <div>
+                        <h3>{batch.productName}</h3>
+                        <span class="roast-batch-sub">
+                          {batch.subscriberCount} active {batch.subscriberCount === 1 ? 'subscription' : 'subscriptions'} · Next roast {batch.nextRoastDate}
+                        </span>
+                      </div>
+                      <div class="roast-batch-count">
+                        <strong>{batch.totalBags340}</strong>
+                        <span>340g {batch.totalBags340 === 1 ? 'bag' : 'bags'}</span>
+                      </div>
+                    </div>
+
+                    <div class="roast-grind-list">
+                      {batch.grinds.map((g) => (
+                        <div class="roast-grind-chip">
+                          <span>{g.label}</span>
+                          <strong>{g.bags}×</strong>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div class="roast-weight-bar">
+                      <span>Roasted: <strong>{(batch.roastedGrams / 1000).toFixed(2)} kg</strong></span>
+                      <span>Est. Green (~15% loss): <strong>{(batch.greenEstimateGrams / 1000).toFixed(2)} kg</strong></span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+
+            {openOrderQueue.length > 0 && (
+              <div class="open-orders-queue">
+                <div class="open-orders-queue-head">
+                  <span class="badge badge-amber">Action Needed</span>
+                  <strong>Unroasted Customer Orders ({toRoastOrdersCount})</strong>
+                </div>
+                <div class="open-orders-chips">
+                  {openOrderQueue.map((item) => (
+                    <span class="open-order-chip">
+                      <strong>{item.bags}×</strong> {item.productName} ({item.bagSize} · {item.grind})
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+
+          <!-- All Customer Orders Table -->
+          <section class="admin-section" id="orders-section">
+            <div class="admin-section-head">
+              <div>
+                <span class="eyebrow">Fulfillment Queue</span>
+                <h2>All Customer Orders ({orders.length})</h2>
+              </div>
+              <div class="admin-filter-pills" role="tablist" aria-label="Filter orders by status">
+                <button type="button" class="filter-pill active" data-order-filter="all">All</button>
+                <button type="button" class="filter-pill" data-order-filter="to-roast">To Roast</button>
+                <button type="button" class="filter-pill" data-order-filter="roasted">Roasted</button>
+                <button type="button" class="filter-pill" data-order-filter="shipped">Shipped</button>
+                <button type="button" class="filter-pill" data-order-filter="delivered">Delivered</button>
+              </div>
+            </div>
+
+            <div id="admin-orders-feedback"></div>
+
+            {orders.length === 0 ? (
+              <div class="empty-box">No customer orders recorded yet.</div>
+            ) : (
+              <div class="admin-table-card">
+                <table class="admin-table" id="admin-orders-table">
+                  <thead>
+                    <tr>
+                      <th>Order &amp; Date</th>
+                      <th>Customer &amp; Delivery</th>
+                      <th>Items &amp; Grind</th>
+                      <th>Total</th>
+                      <th>Status &amp; Fulfillment</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {orders.map((order) => {
+                      const meta = STATUS_META[order.status] ?? {
+                        label: order.status,
+                        badgeClass: 'badge-dark',
+                        nextStatus: 'roasted',
+                        nextLabel: 'Mark Roasted',
+                      };
+                      return (
+                        <tr data-order-id={order.id} data-order-status={order.status}>
+                          <td data-label="Order">
+                            <strong class="order-num-cell">{order.order_number}</strong>
+                            <span class="cell-sub">{order.created_at.slice(0, 10)}</span>
+                            <div class="cell-badges">
+                              <span class="badge badge-dark">{order.order_type.replace('_', ' ')}</span>
+                              <span class="badge badge-dark">{order.payment_mode === 'stripe' ? 'Stripe' : 'Demo'}</span>
+                            </div>
+                          </td>
+                          <td data-label="Customer">
+                            <strong>{order.customer_name || 'Guest Customer'}</strong>
+                            <a href={`mailto:${order.customer_email}`} class="cell-link">
+                              {order.customer_email}
+                            </a>
+                            <span class="cell-address">
+                              {order.shipping_address ? order.shipping_address : 'No delivery address provided'}
+                            </span>
+                          </td>
+                          <td data-label="Items & Grind">
+                            <ul class="admin-items-list">
+                              {order.items.map((item) => (
+                                <li>
+                                  <strong>{item.quantity}×</strong> {item.product_name}
+                                  <span class="item-spec">
+                                    {item.bag_size} · {GRIND_LABELS[item.grind_type] ?? item.grind_type}
+                                    {item.purchase_type === 'subscription'
+                                      ? ` · ${FREQ_LABELS[item.frequency ?? 'monthly']} Sub`
+                                      : ''}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          </td>
+                          <td data-label="Total">
+                            <strong class="order-total-cell">{formatCad(order.total_cents)}</strong>
+                            <span class="cell-sub">
+                              {order.shipping_cents === 0
+                                ? 'Free Shipping'
+                                : `Ship ${formatCad(order.shipping_cents)}`}
+                            </span>
+                          </td>
+                          <td data-label="Status">
+                            <div class="status-cell-wrap">
+                              <span class={`badge js-status-badge ${meta.badgeClass}`}>{meta.label}</span>
+                              <div class="status-controls">
+                                <button
+                                  type="button"
+                                  class="btn btn-primary btn-sm js-advance-status"
+                                  data-order-id={order.id}
+                                  data-next-status={meta.nextStatus ?? ''}
+                                  style={meta.nextStatus ? '' : 'display:none;'}
+                                >
+                                  {meta.nextLabel ? `${meta.nextLabel} →` : ''}
+                                </button>
+                                <select
+                                  class="input status-select js-status-select"
+                                  aria-label={`Change status for ${order.order_number}`}
+                                  data-order-id={order.id}
+                                >
+                                  <option value="pending" selected={order.status === 'pending'}>Pending</option>
+                                  <option value="paid" selected={order.status === 'paid'}>Paid (To Roast)</option>
+                                  <option value="roasted" selected={order.status === 'roasted'}>Roasted</option>
+                                  <option value="shipped" selected={order.status === 'shipped'}>Shipped</option>
+                                  <option value="delivered" selected={order.status === 'delivered'}>Delivered</option>
+                                  <option value="cancelled" selected={order.status === 'cancelled'}>Cancelled</option>
+                                </select>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <!-- All Subscriptions Table -->
+          <section class="admin-section" id="subscriptions-section">
+            <div class="admin-section-head">
+              <div>
+                <span class="eyebrow">Recurring Coffee Club</span>
+                <h2>Subscriptions ({activeSubsCount} Active / {subscriptions.length} Total)</h2>
+              </div>
+              <div class="admin-filter-pills" role="tablist" aria-label="Filter subscriptions">
+                <button type="button" class="filter-pill active" data-sub-filter="active">Active Only</button>
+                <button type="button" class="filter-pill" data-sub-filter="all">All Subscriptions</button>
+              </div>
+            </div>
+
+            {subscriptions.length === 0 ? (
+              <div class="empty-box">No customer subscriptions yet.</div>
+            ) : (
+              <div class="admin-table-card">
+                <table class="admin-table" id="admin-subs-table">
+                  <thead>
+                    <tr>
+                      <th>Subscriber</th>
+                      <th>Coffee Origin</th>
+                      <th>Format &amp; Grind</th>
+                      <th>Cadence &amp; Next Roast</th>
+                      <th>Recurring Total</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {subscriptions.map((sub) => {
+                      const badgeClass =
+                        sub.status === 'active'
+                          ? 'badge-success'
+                          : sub.status === 'paused'
+                            ? 'badge-amber'
+                            : 'badge-danger';
+                      return (
+                        <tr
+                          data-sub-status={sub.status}
+                          style={sub.status !== 'active' ? 'display:none;' : ''}
+                        >
+                          <td data-label="Subscriber">
+                            <strong>{sub.first_name} {sub.last_name}</strong>
+                            <a href={`mailto:${sub.user_email}`} class="cell-link">{sub.user_email}</a>
+                          </td>
+                          <td data-label="Coffee Origin">
+                            <strong>{sub.product_name}</strong>
+                          </td>
+                          <td data-label="Format & Grind">
+                            <strong>{sub.bags_per_delivery} × {sub.bag_size}</strong>
+                            <span class="cell-sub">{GRIND_LABELS[sub.grind_type] ?? sub.grind_type}</span>
+                          </td>
+                          <td data-label="Next Roast">
+                            <strong>{FREQ_LABELS[sub.frequency] ?? sub.frequency}</strong>
+                            <span class="cell-sub">
+                              Next roast: {sub.status === 'active' ? sub.next_roast_date : '—'}
+                            </span>
+                          </td>
+                          <td data-label="Total">
+                            <strong>{formatCad(sub.unit_price_cents * sub.bags_per_delivery)}</strong>
+                            <span class="cell-sub">/ delivery</span>
+                          </td>
+                          <td data-label="Status">
+                            <span class={`badge ${badgeClass}`}>{sub.status.toUpperCase()}</span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <!-- Wholesale Inquiries Table -->
+          <section class="admin-section" id="wholesale-section">
+            <div class="admin-section-head">
+              <div>
+                <span class="eyebrow">B2B &amp; Cafe Leads</span>
+                <h2>Wholesale Inquiries ({inquiries.length})</h2>
+              </div>
+              <a href="/wholesale" class="btn btn-outline btn-sm">View Wholesale Form</a>
+            </div>
+
+            {inquiries.length === 0 ? (
+              <div class="empty-box">
+                No wholesale inquiries submitted yet. Inquiries from <a href="/wholesale" style="color:var(--accent-teal);font-weight:700;text-decoration:underline;">/wholesale</a> will appear here automatically.
+              </div>
+            ) : (
+              <div class="admin-table-card">
+                <table class="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Business &amp; Type</th>
+                      <th>Contact</th>
+                      <th>Weekly Volume</th>
+                      <th>Message</th>
+                      <th>Submitted</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {inquiries.map((inq) => (
+                      <tr>
+                        <td data-label="Business">
+                          <strong>{inq.business_name}</strong>
+                          <div class="cell-badges">
+                            <span class="badge badge-teal">
+                              {BUSINESS_TYPE_LABELS[inq.business_type] ?? inq.business_type}
+                            </span>
+                          </div>
+                        </td>
+                        <td data-label="Contact">
+                          <strong>{inq.contact_name}</strong>
+                          <a href={`mailto:${inq.email}`} class="cell-link">{inq.email}</a>
+                          {inq.phone && <span class="cell-sub">{inq.phone}</span>}
+                        </td>
+                        <td data-label="Weekly Volume">
+                          <strong>{inq.weekly_volume || '—'}</strong>
+                        </td>
+                        <td data-label="Message">
+                          <span class="inquiry-msg">{inq.message || '—'}</span>
+                        </td>
+                        <td data-label="Submitted">
+                          <span class="cell-sub">{inq.created_at.slice(0, 10)}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      </section>
+    </>
+  )}
+</BaseLayout>
+
+<script is:inline>
+  (() => {
+    // Passkey unlock form (when ADMIN_PASSWORD fallback is used)
+    const unlockForm = document.getElementById('admin-unlock-form');
+    unlockForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('admin-pass-input');
+      const btn = document.getElementById('admin-unlock-btn');
+      const fb = document.getElementById('admin-unlock-feedback');
+      if (!input) return;
+
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Verifying...';
+      }
+      if (fb) fb.innerHTML = '';
+
+      try {
+        const resp = await fetch('/api/admin/auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: input.value }),
+        });
+        const data = await resp.json();
+        if (resp.ok) {
+          window.location.href = '/admin';
+          return;
+        }
+        if (fb) fb.innerHTML = `<div class="alert alert-error">${data.error || 'Invalid password.'}</div>`;
+      } catch {
+        if (fb) fb.innerHTML = '<div class="alert alert-error">Could not verify password right now.</div>';
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Unlock Dashboard';
+        }
+      }
+    });
+
+    // Refresh & Lock buttons
+    document.getElementById('admin-refresh-btn')?.addEventListener('click', () => {
+      window.location.reload();
+    });
+
+    document.getElementById('admin-lock-btn')?.addEventListener('click', async () => {
+      await fetch('/api/admin/auth', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      window.location.href = '/account';
+    });
+
+    // Order status workflow helpers
+    const STATUS_MAP = {
+      pending: { label: 'Pending', badgeClass: 'badge-amber', nextStatus: 'roasted', nextLabel: 'Mark Roasted' },
+      paid: { label: 'Paid · To Roast', badgeClass: 'badge-amber', nextStatus: 'roasted', nextLabel: 'Mark Roasted' },
+      roasted: { label: 'Roasted', badgeClass: 'badge-copper', nextStatus: 'shipped', nextLabel: 'Mark Shipped' },
+      shipped: { label: 'Shipped', badgeClass: 'badge-teal', nextStatus: 'delivered', nextLabel: 'Mark Delivered' },
+      delivered: { label: 'Delivered', badgeClass: 'badge-success', nextStatus: '', nextLabel: '' },
+      cancelled: { label: 'Cancelled', badgeClass: 'badge-danger', nextStatus: '', nextLabel: '' },
+    };
+
+    const feedbackEl = document.getElementById('admin-orders-feedback');
+    let activeOrderFilter = 'all';
+
+    const applyOrderFilter = () => {
+      const rows = document.querySelectorAll('#admin-orders-table tbody tr');
+      let toRoast = 0;
+      rows.forEach((row) => {
+        const st = row.getAttribute('data-order-status') || '';
+        if (st === 'pending' || st === 'paid') toRoast += 1;
+        const visible =
+          activeOrderFilter === 'all' ||
+          (activeOrderFilter === 'to-roast' ? st === 'pending' || st === 'paid' : st === activeOrderFilter);
+        row.style.display = visible ? '' : 'none';
+      });
+      const kpi = document.getElementById('kpi-to-roast-count');
+      if (kpi) kpi.textContent = String(toRoast);
+    };
+
+    const updateOrderStatus = async (orderId, nextStatus, row) => {
+      const selectEl = row.querySelector('.js-status-select');
+      const advanceBtn = row.querySelector('.js-advance-status');
+      const badgeEl = row.querySelector('.js-status-badge');
+      const prevStatus = row.getAttribute('data-order-status') || 'pending';
+
+      if (selectEl) selectEl.disabled = true;
+      if (advanceBtn) advanceBtn.disabled = true;
+      if (feedbackEl) feedbackEl.innerHTML = '';
+
+      try {
+        const resp = await fetch(`/api/admin/orders/${orderId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: nextStatus }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          if (selectEl) selectEl.value = prevStatus;
+          if (feedbackEl) {
+            feedbackEl.innerHTML = `<div class="alert alert-error">${data.error || 'Failed to update status.'}</div>`;
+          }
+          return;
+        }
+
+        const meta = STATUS_MAP[nextStatus] || STATUS_MAP.pending;
+        row.setAttribute('data-order-status', nextStatus);
+        if (selectEl) selectEl.value = nextStatus;
+        if (badgeEl) {
+          badgeEl.className = `badge js-status-badge ${meta.badgeClass}`;
+          badgeEl.textContent = meta.label;
+        }
+        if (advanceBtn) {
+          advanceBtn.setAttribute('data-next-status', meta.nextStatus);
+          if (meta.nextStatus) {
+            advanceBtn.style.display = '';
+            advanceBtn.textContent = `${meta.nextLabel} →`;
+          } else {
+            advanceBtn.style.display = 'none';
+          }
+        }
+        applyOrderFilter();
+        window.BurrFectCart?.showToast(`Order ${data.orderNumber} marked ${meta.label}`);
+      } catch {
+        if (selectEl) selectEl.value = prevStatus;
+        if (feedbackEl) {
+          feedbackEl.innerHTML = '<div class="alert alert-error">Network error updating order status.</div>';
+        }
+      } finally {
+        if (selectEl) selectEl.disabled = false;
+        if (advanceBtn) advanceBtn.disabled = false;
+      }
+    };
+
+    document.querySelectorAll('.js-advance-status').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const orderId = btn.getAttribute('data-order-id');
+        const nextStatus = btn.getAttribute('data-next-status');
+        const row = btn.closest('tr');
+        if (orderId && nextStatus && row) {
+          updateOrderStatus(orderId, nextStatus, row);
+        }
+      });
+    });
+
+    document.querySelectorAll('.js-status-select').forEach((select) => {
+      select.addEventListener('change', () => {
+        const orderId = select.getAttribute('data-order-id');
+        const row = select.closest('tr');
+        if (orderId && row) {
+          updateOrderStatus(orderId, select.value, row);
+        }
+      });
+    });
+
+    // Order filter tabs
+    document.querySelectorAll('[data-order-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeOrderFilter = btn.getAttribute('data-order-filter') || 'all';
+        document.querySelectorAll('[data-order-filter]').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+        applyOrderFilter();
+      });
+    });
+
+    // Subscription filter tabs
+    document.querySelectorAll('[data-sub-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-sub-filter') || 'active';
+        document.querySelectorAll('[data-sub-filter]').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+        document.querySelectorAll('#admin-subs-table tbody tr').forEach((row) => {
+          const st = row.getAttribute('data-sub-status') || '';
+          row.style.display = mode === 'all' || st === 'active' ? '' : 'none';
+        });
+      });
+    });
+  })();
+</script>
+
+<style>
+  .unlock-card {
+    max-width: 440px;
+    margin: 0 auto;
+    background: #fff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 28px;
+    box-shadow: var(--shadow-md);
+  }
+
+  .admin-banner-flex {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .admin-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .admin-kpi-grid {
+    margin-bottom: 42px;
+  }
+
+  .kpi-card {
+    background: #fff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 22px;
+    box-shadow: var(--shadow-sm);
+    min-width: 0;
+  }
+
+  .kpi-link-card {
+    display: block;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+  }
+
+  .kpi-link-card:hover {
+    border-color: var(--accent-copper);
+    transform: translateY(-2px);
+  }
+
+  .kpi-highlight {
+    background: linear-gradient(145deg, #1b1511 0%, #2a2019 100%);
+    color: #fff;
+    border-color: #2e241d;
+  }
+
+  .kpi-label {
+    display: block;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    font-weight: 700;
+    color: var(--ink-muted);
+    margin-bottom: 8px;
+  }
+
+  .kpi-highlight .kpi-label {
+    color: #e5a574;
+  }
+
+  .kpi-value {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 2.1rem;
+    line-height: 1.1;
+    margin-bottom: 6px;
+  }
+
+  .kpi-sub {
+    font-size: 0.8rem;
+    color: var(--ink-secondary);
+  }
+
+  .kpi-highlight .kpi-sub {
+    color: var(--ink-on-dark-muted);
+  }
+
+  .admin-section {
+    margin-top: 46px;
+  }
+
+  .admin-section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+
+  .admin-section-head h2 {
+    font-size: clamp(1.55rem, 2.5vw, 2.05rem);
+    margin: 0;
+  }
+
+  .admin-section-sub {
+    color: var(--ink-secondary);
+    font-size: 0.92rem;
+    margin: 6px 0 0;
+  }
+
+  .batch-totals-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-espresso);
+    color: var(--ink-on-dark);
+    font-size: 0.86rem;
+  }
+
+  .batch-totals-pill strong {
+    color: #e5a574;
+    font-size: 0.96rem;
+  }
+
+  .roast-batch-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+
+  .roast-batch-card {
+    background: #fff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 20px 22px;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .roast-batch-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .roast-batch-card h3 {
+    font-size: 1.2rem;
+    margin: 0 0 4px;
+  }
+
+  .roast-batch-sub {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--ink-muted);
+  }
+
+  .roast-batch-count {
+    background: var(--bg-oat);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 8px 14px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  .roast-batch-count strong {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 1.55rem;
+    line-height: 1;
+    color: var(--accent-copper);
+  }
+
+  .roast-batch-count span {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-secondary);
+  }
+
+  .roast-grind-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .roast-grind-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg-cream);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-pill);
+    padding: 6px 12px;
+    font-size: 0.82rem;
+    color: var(--ink-primary);
+  }
+
+  .roast-grind-chip strong {
+    color: var(--accent-teal);
+  }
+
+  .roast-weight-bar {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid #f0e7db;
+    font-size: 0.8rem;
+    color: var(--ink-secondary);
+  }
+
+  .open-orders-queue {
+    margin-top: 18px;
+    background: #fdf6e9;
+    border: 1px solid #ead2a6;
+    border-radius: var(--radius-md);
+    padding: 16px 18px;
+  }
+
+  .open-orders-queue-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+
+  .open-orders-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .open-order-chip {
+    background: #fff;
+    border: 1px solid #e5d2b0;
+    border-radius: var(--radius-pill);
+    padding: 5px 12px;
+    font-size: 0.82rem;
+    color: var(--ink-primary);
+  }
+
+  .admin-filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .filter-pill {
+    padding: 8px 14px;
+    border-radius: var(--radius-pill);
+    border: 1.5px solid var(--border-subtle);
+    background: #fff;
+    color: var(--ink-secondary);
+    font-family: var(--font-sans);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .filter-pill:hover {
+    border-color: var(--ink-primary);
+    color: var(--ink-primary);
+  }
+
+  .filter-pill.active {
+    background: var(--bg-espresso);
+    border-color: var(--bg-espresso);
+    color: #fff;
+  }
+
+  .admin-table-card {
+    background: #fff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+  }
+
+  .admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  .admin-table thead {
+    background: var(--bg-oat);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .admin-table th {
+    padding: 13px 16px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-secondary);
+  }
+
+  .admin-table td {
+    padding: 16px;
+    vertical-align: top;
+    border-bottom: 1px solid #f0e7db;
+    font-size: 0.88rem;
+    color: var(--ink-primary);
+    overflow-wrap: anywhere;
+  }
+
+  .admin-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .order-num-cell,
+  .order-total-cell {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 1.08rem;
+  }
+
+  .cell-sub {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--ink-muted);
+    margin-top: 2px;
+  }
+
+  .cell-link {
+    display: block;
+    font-size: 0.82rem;
+    color: var(--accent-teal);
+    font-weight: 600;
+    margin-top: 2px;
+  }
+
+  .cell-address {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--ink-secondary);
+    margin-top: 5px;
+    line-height: 1.4;
+  }
+
+  .cell-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 6px;
+  }
+
+  .admin-items-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .admin-items-list li {
+    line-height: 1.38;
+  }
+
+  .item-spec {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--ink-secondary);
+  }
+
+  .status-cell-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 170px;
+  }
+
+  .status-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .status-select {
+    padding: 8px 10px;
+    font-size: 16px;
+    width: 100%;
+  }
+
+  .inquiry-msg {
+    display: block;
+    max-width: 320px;
+    font-size: 0.84rem;
+    color: var(--ink-secondary);
+    line-height: 1.45;
+  }
+
+  .empty-box {
+    background: var(--bg-oat);
+    border: 1px dashed #cbbba6;
+    border-radius: var(--radius-md);
+    padding: 28px 20px;
+    text-align: center;
+    color: var(--ink-secondary);
+  }
+
+  /* Responsive Stacked Mobile Cards */
+  @media (max-width: 860px) {
+    .roast-batch-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .admin-table-card {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      overflow: visible;
+    }
+
+    .admin-table,
+    .admin-table tbody,
+    .admin-table tr,
+    .admin-table td {
+      display: block;
+      width: 100%;
+    }
+
+    .admin-table thead {
+      display: none;
+    }
+
+    .admin-table tbody {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .admin-table tbody tr {
+      background: #fff;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .admin-table td {
+      padding: 10px 0;
+      border-bottom: 1px solid #f0e7db;
+    }
+
+    .admin-table td:first-child {
+      padding-top: 0;
+    }
+
+    .admin-table td:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .admin-table td::before {
+      content: attr(data-label);
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+
+    .status-cell-wrap {
+      min-width: 0;
+      width: 100%;
+    }
+
+    .status-controls .btn {
+      width: 100%;
+    }
+
+    .inquiry-msg {
+      max-width: none;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .unlock-card {
+      padding: 20px 16px;
+    }
+
+    .admin-banner-flex {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .admin-banner-actions {
+      width: 100%;
+    }
+
+    .admin-banner-actions .btn {
+      flex: 1;
+    }
+
+    .kpi-card {
+      padding: 18px 16px;
+    }
+
+    .kpi-value {
+      font-size: 1.85rem;
+    }
+
+    .roast-batch-card {
+      padding: 18px 16px;
+    }
+
+    .batch-totals-pill {
+      width: 100%;
+      justify-content: space-between;
+    }
+  }
+</style>
