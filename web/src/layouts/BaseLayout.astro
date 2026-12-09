@@ -2,6 +2,7 @@
 import '@/styles/global.css';
 import { getDictionary } from '@/i18n';
 import { getSessionUser } from '@/lib/auth';
+import { getInteracEmail } from '@/lib/db';
 
 interface Props {
   title: string;
@@ -12,6 +13,7 @@ interface Props {
 const { title, description, activeNav } = Astro.props;
 const t = getDictionary();
 const user = await getSessionUser(Astro.cookies);
+const interacEmail = getInteracEmail();
 const pageTitle = title.includes('BurrFect') ? title : `${title} — ${t.brand.name}`;
 const pageDesc = description ?? t.brand.shortDesc;
 ---
@@ -36,9 +38,10 @@ const pageDesc = description ?? t.brand.shortDesc;
     data-user-signed-in={user ? 'true' : 'false'}
     data-user-email={user?.email ?? ''}
     data-user-name={user ? `${user.firstName} ${user.lastName}` : ''}
+    data-interac-email={interacEmail}
   >
     <div class="announcement-bar">
-      <span>FREE CANADIAN SHIPPING</span> on orders over $100 &middot; Save <span>10%</span> on Monthly 340g Subscriptions
+      <span>FREE ETOBICOKE PICKUP ($0)</span> &middot; Free Canadian Shipping over $100 &middot; Save <span>10%</span> on Monthly 340g Subscriptions
     </div>
 
     <header class="site-header">
@@ -153,61 +156,112 @@ const pageDesc = description ?? t.brand.shortDesc;
         <button type="button" class="cart-close-btn" id="close-cart-btn" aria-label="Close bag">&times;</button>
       </div>
 
-      <div class="cart-drawer-body" id="cart-drawer-body">
-        <!-- Populated by client script -->
-      </div>
+      <div class="cart-drawer-scroll" id="cart-drawer-scroll">
+        <div class="cart-drawer-body" id="cart-drawer-body">
+          <!-- Populated by client script -->
+        </div>
 
-      <div class="cart-drawer-footer" id="cart-drawer-footer" style="display:none;">
-        <div id="cart-checkout-feedback"></div>
+        <div class="cart-drawer-footer" id="cart-drawer-footer" style="display:none;">
+          <div id="cart-checkout-feedback"></div>
 
-        {!user && (
-          <div id="cart-guest-fields" style="margin-bottom:12px;">
-            <div class="form-group" style="margin-bottom:10px;">
-              <label for="cart-guest-name">{t.cart.guestNameLabel}</label>
-              <input id="cart-guest-name" type="text" class="input" placeholder="Your name" />
+          {!user && (
+            <div id="cart-guest-fields" style="margin-bottom:12px;">
+              <div class="form-group" style="margin-bottom:10px;">
+                <label for="cart-guest-name">{t.cart.guestNameLabel}</label>
+                <input id="cart-guest-name" type="text" class="input" placeholder="Your name" />
+              </div>
+              <div class="form-group" style="margin-bottom:10px;">
+                <label for="cart-guest-email">{t.cart.guestEmailLabel}</label>
+                <input id="cart-guest-email" type="email" class="input" placeholder="you@example.com" />
+              </div>
+              <p style="font-size:0.78rem;color:var(--ink-secondary);margin:0 0 8px;">
+                Want to track subscriptions &amp; spending? <a href="/account" style="color:var(--accent-teal);font-weight:700;text-decoration:underline;">Sign in first</a>.
+              </p>
             </div>
-            <div class="form-group" style="margin-bottom:10px;">
-              <label for="cart-guest-email">{t.cart.guestEmailLabel}</label>
-              <input id="cart-guest-email" type="email" class="input" placeholder="you@example.com" />
-            </div>
-            <p style="font-size:0.78rem;color:var(--ink-secondary);margin:0 0 8px;">
-              Want to track subscriptions &amp; spending? <a href="/account" style="color:var(--accent-teal);font-weight:700;text-decoration:underline;">Sign in first</a>.
-            </p>
+          )}
+
+          <!-- Fulfillment Method Toggle -->
+          <span class="checkout-option-label">Fulfillment Method</span>
+          <div class="checkout-toggle-grid" role="radiogroup" aria-label="Fulfillment Method">
+            <label class="checkout-toggle-card" data-cart-fulfillment="pickup">
+              <input type="radio" name="cartFulfillment" value="pickup" />
+              <strong>Local Etobicoke Pickup</strong>
+              <span>Free ($0.00)</span>
+            </label>
+            <label class="checkout-toggle-card selected" data-cart-fulfillment="shipping">
+              <input type="radio" name="cartFulfillment" value="shipping" checked />
+              <strong>Canadian Shipping</strong>
+              <span id="cart-ship-opt-label">$9.95 (Free over $100)</span>
+            </label>
           </div>
-        )}
 
-        <div class="form-group" style="margin-bottom:12px;">
-          <label for="cart-shipping-addr">{t.cart.shippingAddressLabel}</label>
-          <input
-            id="cart-shipping-addr"
-            type="text"
-            class="input"
-            placeholder="Street address, City, Province"
-            value={user ? '420 Rue Saint-Paul O, Montréal, QC' : ''}
-          />
-        </div>
+          <div class="form-group" id="cart-shipping-addr-group" style="margin-bottom:12px;">
+            <label for="cart-shipping-addr">{t.cart.shippingAddressLabel}</label>
+            <input
+              id="cart-shipping-addr"
+              type="text"
+              class="input"
+              placeholder="Street address, City, Province"
+              value={user ? '420 Rue Saint-Paul O, Montréal, QC' : ''}
+            />
+          </div>
 
-        <div id="cart-shipping-banner" style="font-size:0.8rem;padding:9px 12px;border-radius:8px;margin-bottom:12px;background:var(--bg-oat);color:var(--ink-primary);"></div>
+          <div id="cart-pickup-group" style="display:none;">
+            <div class="pickup-info-box">
+              <strong>Local Etobicoke Pickup ($0.00):</strong> Once freshly roasted, we'll email pickup timing &amp; Etobicoke address details.
+            </div>
+            <div class="form-group" style="margin-bottom:12px;">
+              <label for="cart-pickup-note">Pickup Note / Preferred Window (optional)</label>
+              <input
+                id="cart-pickup-note"
+                type="text"
+                class="input"
+                placeholder="e.g. Weekdays after 5pm or Saturday morning"
+              />
+            </div>
+          </div>
 
-        <div class="cart-summary-row">
-          <span>{t.cart.subtotal}</span>
-          <span id="cart-subtotal">$0.00</span>
-        </div>
-        <div class="cart-summary-row">
-          <span>{t.cart.shipping}</span>
-          <span id="cart-shipping" style="font-weight:700;">$9.95</span>
-        </div>
-        <div class="cart-summary-total">
-          <span>{t.cart.total}</span>
-          <span id="cart-total">$0.00</span>
-        </div>
+          <!-- Payment Method Toggle -->
+          <span class="checkout-option-label">Payment Method</span>
+          <div class="checkout-toggle-grid" role="radiogroup" aria-label="Payment Method">
+            <label class="checkout-toggle-card" data-cart-payment="etransfer">
+              <input type="radio" name="cartPayment" value="etransfer" />
+              <strong>Interac e-Transfer</strong>
+              <span>$0 Fee · Direct CAD</span>
+            </label>
+            <label class="checkout-toggle-card selected" data-cart-payment="card">
+              <input type="radio" name="cartPayment" value="card" checked />
+              <strong>Card / Stripe</strong>
+              <span>Instant Checkout</span>
+            </label>
+          </div>
 
-        <button type="button" class="btn btn-primary" id="cart-checkout-btn" style="width:100%;">
-          {t.cart.checkoutCta}
-        </button>
-        <p style="font-size:0.73rem;color:var(--ink-muted);margin:10px 0 0;line-height:1.45;">
-          {t.cart.checkoutDemoNote}
-        </p>
+          <div id="cart-etransfer-hint" class="etransfer-info-box" style="display:none;">
+            Send Interac e-Transfer to <strong>{interacEmail}</strong> using your order number in the memo. Roasting begins once your transfer is received.
+          </div>
+
+          <div id="cart-shipping-banner" style="font-size:0.8rem;padding:9px 12px;border-radius:8px;margin-bottom:12px;background:var(--bg-oat);color:var(--ink-primary);"></div>
+
+          <div class="cart-summary-row">
+            <span>{t.cart.subtotal}</span>
+            <span id="cart-subtotal">$0.00</span>
+          </div>
+          <div class="cart-summary-row">
+            <span id="cart-shipping-label">{t.cart.shipping}</span>
+            <span id="cart-shipping" style="font-weight:700;">$9.95</span>
+          </div>
+          <div class="cart-summary-total">
+            <span>{t.cart.total}</span>
+            <span id="cart-total">$0.00</span>
+          </div>
+
+          <button type="button" class="btn btn-primary" id="cart-checkout-btn" style="width:100%;">
+            {t.cart.checkoutCta}
+          </button>
+          <p id="cart-checkout-note" style="font-size:0.73rem;color:var(--ink-muted);margin:10px 0 0;line-height:1.45;">
+            {t.cart.checkoutDemoNote}
+          </p>
+        </div>
       </div>
     </aside>
 
@@ -300,13 +354,172 @@ const pageDesc = description ?? t.brand.shortDesc;
           if (shouldOpen) openCart();
         };
 
+        const getCartFulfillment = () =>
+          document.querySelector('input[name="cartFulfillment"]:checked')?.value === 'pickup'
+            ? 'pickup'
+            : 'shipping';
+
+        const getCartPayment = () =>
+          document.querySelector('input[name="cartPayment"]:checked')?.value === 'etransfer'
+            ? 'etransfer'
+            : 'card';
+
+        const setCheckoutOptions = ({ fulfillmentMethod, paymentMethod, pickupNote } = {}) => {
+          if (fulfillmentMethod === 'pickup' || fulfillmentMethod === 'shipping') {
+            const radio = document.querySelector(`input[name="cartFulfillment"][value="${fulfillmentMethod}"]`);
+            if (radio) radio.checked = true;
+          }
+          if (paymentMethod === 'etransfer' || paymentMethod === 'card') {
+            const radio = document.querySelector(`input[name="cartPayment"][value="${paymentMethod}"]`);
+            if (radio) radio.checked = true;
+          }
+          if (typeof pickupNote === 'string') {
+            const noteEl = document.getElementById('cart-pickup-note');
+            if (noteEl) noteEl.value = pickupNote;
+          }
+          syncCheckoutTotals();
+        };
+
+        const syncCheckoutTotals = () => {
+          const items = loadCart();
+          const subtotal = items.reduce((acc, item) => acc + item.unitPriceCents * item.quantity, 0);
+          const fulfillment = getCartFulfillment();
+          const payment = getCartPayment();
+
+          document.querySelectorAll('[data-cart-fulfillment]').forEach((el) => {
+            el.classList.toggle('selected', el.getAttribute('data-cart-fulfillment') === fulfillment);
+          });
+          document.querySelectorAll('[data-cart-payment]').forEach((el) => {
+            el.classList.toggle('selected', el.getAttribute('data-cart-payment') === payment);
+          });
+
+          const addrGroup = document.getElementById('cart-shipping-addr-group');
+          const pickupGroup = document.getElementById('cart-pickup-group');
+          const etransferHint = document.getElementById('cart-etransfer-hint');
+          if (addrGroup) addrGroup.style.display = fulfillment === 'shipping' ? '' : 'none';
+          if (pickupGroup) pickupGroup.style.display = fulfillment === 'pickup' ? '' : 'none';
+          if (etransferHint) etransferHint.style.display = payment === 'etransfer' ? '' : 'none';
+
+          const subtotalEl = document.getElementById('cart-subtotal');
+          const shippingLabelEl = document.getElementById('cart-shipping-label');
+          const shippingEl = document.getElementById('cart-shipping');
+          const bannerEl = document.getElementById('cart-shipping-banner');
+          const totalEl = document.getElementById('cart-total');
+          const shipOptLabel = document.getElementById('cart-ship-opt-label');
+          const checkoutBtnEl = document.getElementById('cart-checkout-btn');
+
+          const FREE_THRESHOLD = 10000;
+          const STANDARD_SHIPPING = 995;
+          const isFreeShipping = subtotal > FREE_THRESHOLD;
+          const shippingCents = fulfillment === 'pickup' ? 0 : isFreeShipping ? 0 : STANDARD_SHIPPING;
+          const totalCents = subtotal + shippingCents;
+
+          if (shipOptLabel) {
+            shipOptLabel.textContent = isFreeShipping ? 'FREE (over $100)' : '$9.95 (Free over $100)';
+          }
+          if (subtotalEl) subtotalEl.textContent = formatCad(subtotal);
+          if (shippingLabelEl) {
+            shippingLabelEl.textContent = fulfillment === 'pickup' ? 'Etobicoke Pickup' : 'Delivery';
+          }
+          if (shippingEl) {
+            shippingEl.textContent = fulfillment === 'pickup' ? '$0.00 (Free)' : isFreeShipping ? 'FREE' : formatCad(shippingCents);
+            shippingEl.style.color = shippingCents === 0 ? 'var(--status-success)' : 'var(--ink-primary)';
+          }
+          if (bannerEl) {
+            if (fulfillment === 'pickup') {
+              bannerEl.style.background = 'var(--status-success-bg)';
+              bannerEl.style.color = 'var(--status-success)';
+              bannerEl.innerHTML = '<strong>Local Etobicoke Pickup selected ($0.00).</strong> Pickup details will be emailed once roasted.';
+            } else if (isFreeShipping) {
+              bannerEl.style.background = 'var(--status-success-bg)';
+              bannerEl.style.color = 'var(--status-success)';
+              bannerEl.innerHTML = '<strong>Free shipping unlocked!</strong> Your order exceeds $100.00 CAD.';
+            } else {
+              const remaining = FREE_THRESHOLD - subtotal + 1;
+              const pct = Math.min(100, Math.round((subtotal / FREE_THRESHOLD) * 100));
+              bannerEl.style.background = 'var(--bg-oat)';
+              bannerEl.style.color = 'var(--ink-primary)';
+              bannerEl.innerHTML = `Add <strong>${formatCad(remaining)}</strong> more for <strong>FREE shipping</strong> (or choose Free Etobicoke Pickup)<div style="height:5px;background:#dfd4c4;border-radius:99px;margin-top:6px;overflow:hidden;"><div style="height:100%;width:${pct}%;background:var(--accent-teal);border-radius:99px;"></div></div>`;
+            }
+          }
+          if (totalEl) totalEl.textContent = formatCad(totalCents);
+          if (checkoutBtnEl && !checkoutBtnEl.disabled) {
+            checkoutBtnEl.textContent =
+              payment === 'etransfer' ? 'Place Order · Interac e-Transfer' : 'Place Order';
+          }
+        };
+
+        const renderOrderConfirmation = (data, customerEmail) => {
+          const bodyEl = document.getElementById('cart-drawer-body');
+          const footerEl = document.getElementById('cart-drawer-footer');
+          const scrollEl = document.getElementById('cart-drawer-scroll');
+          if (!bodyEl || !footerEl) return;
+
+          const isEtransfer = data.mode === 'etransfer';
+          const isPickup = data.fulfillmentMethod === 'pickup';
+          const interacEmail = data.interacEmail || document.body.dataset.interacEmail || 'hello@burrfect.ca';
+
+          const etransferHtml = isEtransfer
+            ? `
+              <div class="etransfer-info-box" style="margin:12px 0;">
+                <strong style="display:block;margin-bottom:6px;">Interac e-Transfer Instructions</strong>
+                <div class="order-confirm-details" style="margin:8px 0;background:#fff;">
+                  <div class="order-confirm-row"><span>Recipient Email</span><code>${interacEmail}</code></div>
+                  <div class="order-confirm-row"><span>Exact CAD Total</span><strong>${formatCad(data.totalCents)}</strong></div>
+                  <div class="order-confirm-row"><span>Memo / Reference</span><code>${data.orderNumber}</code></div>
+                </div>
+                <p style="margin:6px 0 0;font-size:0.79rem;">
+                  Put <strong>${data.orderNumber}</strong> in your transfer message/memo. Roasting begins immediately once your e-Transfer is received.
+                </p>
+              </div>
+            `
+            : '';
+
+          const pickupHtml = isPickup
+            ? `
+              <div class="pickup-info-box" style="margin:12px 0;">
+                <strong style="display:block;margin-bottom:4px;">Local Etobicoke Pickup ($0.00)</strong>
+                We'll email <strong>${customerEmail || 'your inbox'}</strong> with exact Etobicoke pickup timing &amp; address details as soon as your coffee is freshly roasted.
+                ${data.pickupNote ? `<div style="margin-top:6px;"><strong>Your pickup note:</strong> ${String(data.pickupNote).replace(/</g, '&lt;')}</div>` : ''}
+              </div>
+            `
+            : '';
+
+          bodyEl.innerHTML = `
+            <div class="order-confirm-card" id="cart-order-confirmation">
+              <span class="badge ${isEtransfer ? 'badge-amber' : 'badge-success'}">
+                ${isEtransfer ? 'Awaiting Interac e-Transfer' : 'Order Confirmed'}
+              </span>
+              <h4>Thank you! Order ${data.orderNumber}</h4>
+              <p style="font-size:0.86rem;color:var(--ink-secondary);margin-bottom:8px;">
+                Total: <strong>${formatCad(data.totalCents)} CAD</strong> &middot; ${isPickup ? 'Local Etobicoke Pickup ($0.00)' : data.shippingCents === 0 ? 'Free Canadian Shipping' : `Shipping ${formatCad(data.shippingCents)}`}
+              </p>
+              ${etransferHtml}
+              ${pickupHtml}
+              <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;">
+                ${
+                  data.signedIn
+                    ? `<a href="/account?order=${encodeURIComponent(data.orderNumber)}" class="btn btn-primary" style="width:100%;">View Order in Account &rarr;</a>`
+                    : `<a href="/account" class="btn btn-primary" style="width:100%;">Sign In / Create Account</a>`
+                }
+                <button type="button" class="btn btn-outline btn-sm" id="cart-confirm-close-btn" style="width:100%;">Continue Browsing</button>
+              </div>
+            </div>
+          `;
+          footerEl.style.display = 'none';
+          if (scrollEl) scrollEl.scrollTop = 0;
+
+          document.getElementById('cart-confirm-close-btn')?.addEventListener('click', () => {
+            closeCart();
+            renderCart();
+          });
+        };
+
         const renderCart = () => {
           const items = loadCart();
           const countEl = document.getElementById('header-cart-count');
           const bodyEl = document.getElementById('cart-drawer-body');
           const footerEl = document.getElementById('cart-drawer-footer');
-          const subtotalEl = document.getElementById('cart-subtotal');
-          const totalEl = document.getElementById('cart-total');
 
           const totalQty = items.reduce((acc, i) => acc + i.quantity, 0);
           if (countEl) countEl.textContent = String(totalQty);
@@ -325,11 +538,9 @@ const pageDesc = description ?? t.brand.shortDesc;
             return;
           }
 
-          let subtotal = 0;
           bodyEl.innerHTML = items
             .map((item, idx) => {
               const lineTotal = item.unitPriceCents * item.quantity;
-              subtotal += lineTotal;
               const subTag =
                 item.purchaseType === 'subscription'
                   ? `<span class="badge badge-teal" style="margin-top:4px;">${FREQ_LABELS[item.frequency] || 'Monthly'} Subscription · 10% Off</span>`
@@ -358,34 +569,8 @@ const pageDesc = description ?? t.brand.shortDesc;
             })
             .join('');
 
-          const shippingEl = document.getElementById('cart-shipping');
-          const bannerEl = document.getElementById('cart-shipping-banner');
-          const FREE_THRESHOLD = 10000;
-          const STANDARD_SHIPPING = 995;
-          const isFree = subtotal > FREE_THRESHOLD;
-          const shippingCents = isFree ? 0 : STANDARD_SHIPPING;
-          const totalCents = subtotal + shippingCents;
-
-          if (subtotalEl) subtotalEl.textContent = formatCad(subtotal);
-          if (shippingEl) {
-            shippingEl.textContent = isFree ? 'FREE' : formatCad(shippingCents);
-            shippingEl.style.color = isFree ? 'var(--status-success)' : 'var(--ink-primary)';
-          }
-          if (bannerEl) {
-            if (isFree) {
-              bannerEl.style.background = 'var(--status-success-bg)';
-              bannerEl.style.color = 'var(--status-success)';
-              bannerEl.innerHTML = '<strong>Free shipping unlocked!</strong> Your order exceeds $100.00 CAD.';
-            } else {
-              const remaining = FREE_THRESHOLD - subtotal + 1;
-              const pct = Math.min(100, Math.round((subtotal / FREE_THRESHOLD) * 100));
-              bannerEl.style.background = 'var(--bg-oat)';
-              bannerEl.style.color = 'var(--ink-primary)';
-              bannerEl.innerHTML = `Add <strong>${formatCad(remaining)}</strong> more for <strong>FREE shipping</strong> (orders over $100)<div style="height:5px;background:#dfd4c4;border-radius:99px;margin-top:6px;overflow:hidden;"><div style="height:100%;width:${pct}%;background:var(--accent-teal);border-radius:99px;"></div></div>`;
-            }
-          }
-          if (totalEl) totalEl.textContent = formatCad(totalCents);
           footerEl.style.display = 'block';
+          syncCheckoutTotals();
 
           bodyEl.querySelectorAll('[data-remove-idx]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -425,9 +610,17 @@ const pageDesc = description ?? t.brand.shortDesc;
           closeCart,
           loadCart,
           saveCart,
+          setCheckoutOptions,
           showToast,
           formatCad,
         };
+
+        document.querySelectorAll('input[name="cartFulfillment"]').forEach((radio) => {
+          radio.addEventListener('change', syncCheckoutTotals);
+        });
+        document.querySelectorAll('input[name="cartPayment"]').forEach((radio) => {
+          radio.addEventListener('change', syncCheckoutTotals);
+        });
 
         // Wire UI controls
         document.getElementById('open-cart-btn')?.addEventListener('click', openCart);
@@ -483,14 +676,26 @@ const pageDesc = description ?? t.brand.shortDesc;
 
           const feedback = document.getElementById('cart-checkout-feedback');
           const signedIn = document.body.dataset.userSignedIn === 'true';
+          const userEmail = document.body.dataset.userEmail || '';
           const guestName = document.getElementById('cart-guest-name')?.value?.trim() || '';
           const guestEmail = document.getElementById('cart-guest-email')?.value?.trim() || '';
+          const fulfillmentMethod = getCartFulfillment();
+          const paymentMethod = getCartPayment();
           const shippingAddress = document.getElementById('cart-shipping-addr')?.value?.trim() || '';
+          const pickupNote = document.getElementById('cart-pickup-note')?.value?.trim() || '';
 
           if (!signedIn && !guestEmail) {
             if (feedback) {
               feedback.innerHTML =
                 '<div class="alert alert-error">Please enter your email or sign in before placing an order.</div>';
+            }
+            return;
+          }
+
+          if (fulfillmentMethod === 'shipping' && !shippingAddress) {
+            if (feedback) {
+              feedback.innerHTML =
+                '<div class="alert alert-error">Please enter a delivery address or switch to Free Local Etobicoke Pickup.</div>';
             }
             return;
           }
@@ -514,7 +719,10 @@ const pageDesc = description ?? t.brand.shortDesc;
                 })),
                 customerName: guestName,
                 email: guestEmail,
-                shippingAddress,
+                fulfillmentMethod,
+                pickupNote,
+                shippingAddress: fulfillmentMethod === 'pickup' ? '' : shippingAddress,
+                paymentMethod,
               }),
             });
 
@@ -531,15 +739,21 @@ const pageDesc = description ?? t.brand.shortDesc;
               return;
             }
 
-            // Demo / SQLite order success
-            saveCart([]);
-            if (data.redirectUrl) {
-              window.location.href = data.redirectUrl;
+            // Clear cart in storage without overwriting confirmation panel
+            localStorage.setItem(CART_KEY, JSON.stringify([]));
+            const countEl = document.getElementById('header-cart-count');
+            if (countEl) countEl.textContent = '0';
+
+            showToast(
+              data.mode === 'etransfer'
+                ? `Order ${data.orderNumber} saved — Interac instructions ready`
+                : `Order ${data.orderNumber} placed!`
+            );
+
+            if (data.mode === 'etransfer' || data.fulfillmentMethod === 'pickup' || !data.redirectUrl) {
+              renderOrderConfirmation(data, signedIn ? userEmail : guestEmail);
             } else {
-              if (feedback) {
-                feedback.innerHTML = `<div class="alert alert-success">Order <strong>${data.orderNumber}</strong> confirmed! <a href="/account" style="text-decoration:underline;font-weight:700;">Create an account</a> with this email to view your order history.</div>`;
-              }
-              showToast(`Order ${data.orderNumber} placed!`);
+              window.location.href = data.redirectUrl;
             }
           } catch {
             if (feedback) {
@@ -548,7 +762,7 @@ const pageDesc = description ?? t.brand.shortDesc;
             }
           } finally {
             checkoutBtn.disabled = false;
-            checkoutBtn.textContent = 'Place Order';
+            syncCheckoutTotals();
           }
         });
 

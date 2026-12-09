@@ -3,12 +3,23 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import { formatCad, getDictionary } from '@/i18n';
 import { getSessionUser } from '@/lib/auth';
 import { isAdminUser } from '@/lib/admin';
-import { getDb, type OrderItemRow, type OrderRow, type SubscriptionRow } from '@/lib/db';
+import { getDb, getInteracEmail, type OrderItemRow, type OrderRow, type SubscriptionRow } from '@/lib/db';
 
 const t = getDictionary();
 const user = await getSessionUser(Astro.cookies);
 const showAdminLink = isAdminUser(user);
+const interacEmail = getInteracEmail();
 const recentOrderParam = Astro.url.searchParams.get('order');
+
+const ORDER_STATUS_META: Record<string, { label: string; badgeClass: string }> = {
+  awaiting_etransfer: { label: 'Awaiting e-Transfer', badgeClass: 'badge-amber' },
+  pending: { label: 'Pending', badgeClass: 'badge-amber' },
+  paid: { label: 'Paid · Queued to Roast', badgeClass: 'badge-copper' },
+  roasted: { label: 'Roasted', badgeClass: 'badge-copper' },
+  shipped: { label: 'Shipped', badgeClass: 'badge-teal' },
+  delivered: { label: 'Delivered', badgeClass: 'badge-success' },
+  cancelled: { label: 'Cancelled', badgeClass: 'badge-danger' },
+};
 
 const GRIND_LABELS: Record<string, string> = {
   'whole-bean': 'Whole Bean',
@@ -64,6 +75,8 @@ if (user) {
     customer_email: String(r.customer_email),
     customer_name: String(r.customer_name),
     shipping_address: String(r.shipping_address),
+    fulfillment_method: String(r.fulfillment_method ?? 'shipping'),
+    pickup_note: String(r.pickup_note ?? ''),
     order_type: String(r.order_type),
     payment_mode: String(r.payment_mode),
     stripe_session_id: r.stripe_session_id !== null ? String(r.stripe_session_id) : null,
@@ -339,35 +352,84 @@ if (user) {
               </div>
             ) : (
               <div class="orders-list">
-                {orders.map((order) => (
-                  <article class="order-card">
-                    <div class="order-card-head">
-                      <div>
-                        <strong class="order-num">{order.order_number}</strong>
-                        <span class="order-date">{order.created_at.slice(0, 10)}</span>
-                        <span class="badge badge-dark">{order.order_type.replace('_', ' ')}</span>
-                        <span class="badge badge-success">{order.status}</span>
-                      </div>
-                      <div class="order-total-col">
-                        <strong>{formatCad(order.total_cents)}</strong>
-                        <span>{order.shipping_cents === 0 ? 'Free Shipping' : `Shipping ${formatCad(order.shipping_cents)}`} &middot; {order.payment_mode === 'stripe' ? 'Stripe' : 'Demo Order'}</span>
-                      </div>
-                    </div>
-
-                    <ul class="order-items-ul">
-                      {order.items.map((item) => (
-                        <li>
+                {orders.map((order) => {
+                  const st = ORDER_STATUS_META[order.status.toLowerCase()] ?? {
+                    label: order.status,
+                    badgeClass: 'badge-dark',
+                  };
+                  const isPickup = order.fulfillment_method === 'pickup';
+                  const isEtransfer = order.payment_mode === 'etransfer';
+                  const paymentLabel =
+                    order.payment_mode === 'etransfer'
+                      ? 'Interac e-Transfer'
+                      : order.payment_mode === 'stripe'
+                        ? 'Stripe'
+                        : 'Demo Order';
+                  return (
+                    <article class="order-card">
+                      <div class="order-card-head">
+                        <div>
+                          <strong class="order-num">{order.order_number}</strong>
+                          <span class="order-date">{order.created_at.slice(0, 10)}</span>
+                          <span class="badge badge-dark">{order.order_type.replace('_', ' ')}</span>
+                          {isPickup && <span class="badge badge-teal">Etobicoke Pickup</span>}
+                          {isEtransfer && <span class="badge badge-copper">Interac e-Transfer</span>}
+                          <span class={`badge ${st.badgeClass}`}>{st.label}</span>
+                        </div>
+                        <div class="order-total-col">
+                          <strong>{formatCad(order.total_cents)}</strong>
                           <span>
-                            <strong>{item.quantity}×</strong> {item.product_name} ({item.bag_size},{' '}
-                            {GRIND_LABELS[item.grind_type] ?? item.grind_type}
-                            {item.purchase_type === 'subscription' ? ` · ${FREQ_LABELS[item.frequency ?? 'monthly']} Sub` : ''})
+                            {isPickup
+                              ? 'Local Etobicoke Pickup ($0.00)'
+                              : order.shipping_cents === 0
+                                ? 'Free Shipping'
+                                : `Shipping ${formatCad(order.shipping_cents)}`}
+                            {' · '}
+                            {paymentLabel}
                           </span>
-                          <span>{formatCad(item.line_total_cents)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </article>
-                ))}
+                        </div>
+                      </div>
+
+                      {order.status.toLowerCase() === 'awaiting_etransfer' && (
+                        <div class="etransfer-info-box" style="margin-bottom:12px;">
+                          <strong>Action Needed — Send Interac e-Transfer:</strong> Send{' '}
+                          <strong>{formatCad(order.total_cents)} CAD</strong> to <code>{interacEmail}</code> with{' '}
+                          <code>{order.order_number}</code> in the memo. Roasting begins once your transfer is received.
+                        </div>
+                      )}
+
+                      {isPickup ? (
+                        <div class="pickup-info-box" style="margin-bottom:12px;">
+                          <strong>Local Etobicoke Pickup ($0.00):</strong> We'll email pickup timing &amp; Etobicoke address details once freshly roasted.
+                          {order.pickup_note && (
+                            <span style="display:block;margin-top:4px;">
+                              <strong>Pickup note:</strong> {order.pickup_note}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        order.shipping_address && (
+                          <p style="font-size:0.82rem;color:var(--ink-secondary);margin:0 0 10px;">
+                            <strong>Delivering to:</strong> {order.shipping_address}
+                          </p>
+                        )
+                      )}
+
+                      <ul class="order-items-ul">
+                        {order.items.map((item) => (
+                          <li>
+                            <span>
+                              <strong>{item.quantity}×</strong> {item.product_name} ({item.bag_size},{' '}
+                              {GRIND_LABELS[item.grind_type] ?? item.grind_type}
+                              {item.purchase_type === 'subscription' ? ` · ${FREQ_LABELS[item.frequency ?? 'monthly']} Sub` : ''})
+                            </span>
+                            <span>{formatCad(item.line_total_cents)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </article>
+                  );
+                })}
               </div>
             )}
           </div>

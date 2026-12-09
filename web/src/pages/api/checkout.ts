@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { getDb, generateOrderNumber, getNextRoastDate } from '@/lib/db';
+import { getDb, generateOrderNumber, getInteracEmail, getNextRoastDate } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
 import {
   calculateShippingCents,
@@ -35,7 +35,14 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     const customerEmail = (user?.email ?? String(body.email ?? '').trim()).toLowerCase();
     const customerName =
       user ? `${user.firstName} ${user.lastName}`.trim() : String(body.customerName ?? '').trim();
-    const shippingAddress = String(body.shippingAddress ?? '').trim() || 'Canadian Standard Delivery';
+
+    const fulfillmentMethod: 'pickup' | 'shipping' =
+      body.fulfillmentMethod === 'pickup' ? 'pickup' : 'shipping';
+    const paymentMethod: 'etransfer' | 'card' =
+      body.paymentMethod === 'etransfer' ? 'etransfer' : 'card';
+
+    const pickupNote = String(body.pickupNote ?? '').trim().slice(0, 240);
+    const rawShippingAddress = String(body.shippingAddress ?? '').trim().slice(0, 300);
 
     if (!customerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
       return new Response(
@@ -43,6 +50,13 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
+
+    const shippingAddress =
+      fulfillmentMethod === 'pickup'
+        ? pickupNote
+          ? `Local Etobicoke Pickup — ${pickupNote}`
+          : 'Local Etobicoke Pickup'
+        : rawShippingAddress || 'Canadian Standard Delivery';
 
     const validatedItems = [];
     let subtotalCents = 0;
@@ -96,18 +110,21 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     }
 
     const orderType = hasSub && hasOneTime ? 'mixed' : hasSub ? 'subscription' : 'one_time';
-    const shippingCents = calculateShippingCents(subtotalCents);
+    const shippingCents = fulfillmentMethod === 'pickup' ? 0 : calculateShippingCents(subtotalCents);
     const totalCents = subtotalCents + shippingCents;
+    const interacEmail = getInteracEmail();
 
-    // Stripe-ready branch: if STRIPE_SECRET_KEY is configured, create a live Stripe Checkout Session
+    // Stripe-ready branch: only used for card payments when STRIPE_SECRET_KEY is configured
     const stripeKey = process.env.STRIPE_SECRET_KEY || import.meta.env?.STRIPE_SECRET_KEY;
-    if (stripeKey && !body.forceDemo) {
+    if (paymentMethod === 'card' && stripeKey && !body.forceDemo) {
       const siteUrl = process.env.PUBLIC_SITE_URL || import.meta.env?.PUBLIC_SITE_URL || new URL(request.url).origin;
       const params = new URLSearchParams();
       params.set('mode', hasSub ? 'subscription' : 'payment');
       params.set('customer_email', customerEmail);
       params.set('success_url', `${siteUrl}/account?checkout=stripe_success&session_id={CHECKOUT_SESSION_ID}`);
       params.set('cancel_url', `${siteUrl}/shop?checkout=cancelled`);
+      params.set('metadata[fulfillment_method]', fulfillmentMethod);
+      if (pickupNote) params.set('metadata[pickup_note]', pickupNote);
 
       validatedItems.forEach((line, idx) => {
         params.set(`line_items[${idx}][quantity]`, String(line.quantity));
@@ -174,22 +191,29 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       );
     }
 
-    // Demo / Manual Order Fallback — persists directly into Turso / SQLite
+    // Interac e-Transfer or Demo / Direct Order — persists directly into Turso / SQLite
     const db = await getDb();
     const orderNumber = generateOrderNumber();
+    const paymentMode = paymentMethod === 'etransfer' ? 'etransfer' : 'demo';
+    const orderStatus = paymentMethod === 'etransfer' ? 'awaiting_etransfer' : 'paid';
 
     const orderRes = await db.execute({
       sql: `INSERT INTO orders (
         order_number, user_id, customer_email, customer_name, shipping_address,
-        order_type, payment_mode, status, subtotal_cents, shipping_cents, total_cents
-      ) VALUES (?, ?, ?, ?, ?, ?, 'demo', 'paid', ?, ?, ?)`,
+        fulfillment_method, pickup_note, order_type, payment_mode, status,
+        subtotal_cents, shipping_cents, total_cents
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         orderNumber,
         user?.id ?? null,
         customerEmail,
         customerName || customerEmail.split('@')[0],
         shippingAddress,
+        fulfillmentMethod,
+        pickupNote,
         orderType,
+        paymentMode,
+        orderStatus,
         subtotalCents,
         shippingCents,
         totalCents,
@@ -225,7 +249,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
           sql: `INSERT INTO subscriptions (
             user_id, product_slug, product_name, bag_size, grind_type, frequency,
             bags_per_delivery, unit_price_cents, status, next_roast_date
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`,
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           args: [
             user.id,
             line.product.slug,
@@ -235,6 +259,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
             line.frequency ?? 'monthly',
             line.quantity,
             line.unitPriceCents,
+            paymentMethod === 'etransfer' ? 'paused' : 'active',
             getNextRoastDate(line.frequency ?? 'monthly'),
           ],
         });
@@ -249,9 +274,14 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     return new Response(
       JSON.stringify({
         ok: true,
-        mode: 'demo',
+        mode: paymentMode,
         orderId,
         orderNumber,
+        status: orderStatus,
+        fulfillmentMethod,
+        pickupNote,
+        paymentMethod,
+        interacEmail,
         subtotalCents,
         shippingCents,
         totalCents,

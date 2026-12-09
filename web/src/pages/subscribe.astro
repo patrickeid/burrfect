@@ -3,10 +3,12 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import CoffeeBagArt from '@/components/CoffeeBagArt.astro';
 import { formatCad, getActiveRoasts, getDictionary, getSubscriptionPriceCents } from '@/i18n';
 import { getSessionUser } from '@/lib/auth';
+import { getInteracEmail } from '@/lib/db';
 
 const t = getDictionary();
 const activeRoasts = getActiveRoasts();
 const user = await getSessionUser(Astro.cookies);
+const interacEmail = getInteracEmail();
 ---
 
 <BaseLayout title="Coffee Subscriptions" description={t.subscribe.subtitle} activeNav="subscribe">
@@ -95,6 +97,69 @@ const user = await getSessionUser(Astro.cookies);
               ))}
             </div>
           </div>
+
+          <!-- Step 4: Fulfillment & Payment -->
+          <div class="builder-card">
+            <h2>4. Fulfillment &amp; Payment</h2>
+
+            <span class="checkout-option-label">Fulfillment Method</span>
+            <div class="checkout-toggle-grid" role="radiogroup" aria-label="Subscription Fulfillment Method">
+              <label class="checkout-toggle-card" data-sub-fulfillment="pickup">
+                <input type="radio" name="subFulfillment" value="pickup" />
+                <strong>Local Etobicoke Pickup</strong>
+                <span>Free ($0.00)</span>
+              </label>
+              <label class="checkout-toggle-card selected" data-sub-fulfillment="shipping">
+                <input type="radio" name="subFulfillment" value="shipping" checked />
+                <strong>Canadian Shipping</strong>
+                <span id="sub-ship-opt-label">$9.95 (Free over $100)</span>
+              </label>
+            </div>
+
+            <div class="form-group" id="sub-shipping-addr-group" style="margin-bottom:14px;">
+              <label for="sub-shipping-addr">Delivery Address</label>
+              <input
+                id="sub-shipping-addr"
+                type="text"
+                class="input"
+                placeholder="Street address, City, Province"
+                value={user ? '420 Rue Saint-Paul O, Montréal, QC' : ''}
+              />
+            </div>
+
+            <div id="sub-pickup-group" style="display:none;">
+              <div class="pickup-info-box">
+                <strong>Local Etobicoke Pickup ($0.00):</strong> We'll coordinate pickup windows via email as soon as your monthly batch is freshly roasted.
+              </div>
+              <div class="form-group" style="margin-bottom:14px;">
+                <label for="sub-pickup-note">Pickup Note / Preferred Window (optional)</label>
+                <input
+                  id="sub-pickup-note"
+                  type="text"
+                  class="input"
+                  placeholder="e.g. Weekdays after 5pm or Saturday morning"
+                />
+              </div>
+            </div>
+
+            <span class="checkout-option-label">Payment Method</span>
+            <div class="checkout-toggle-grid" role="radiogroup" aria-label="Subscription Payment Method">
+              <label class="checkout-toggle-card" data-sub-payment="etransfer">
+                <input type="radio" name="subPayment" value="etransfer" />
+                <strong>Interac e-Transfer</strong>
+                <span>$0 Fee · Direct CAD</span>
+              </label>
+              <label class="checkout-toggle-card selected" data-sub-payment="card">
+                <input type="radio" name="subPayment" value="card" checked />
+                <strong>Card / Stripe</strong>
+                <span>Instant Checkout</span>
+              </label>
+            </div>
+
+            <div id="sub-etransfer-hint" class="etransfer-info-box" style="display:none;margin-bottom:0;">
+              Send Interac e-Transfer to <strong>{interacEmail}</strong> with your order number in the memo. Roasting begins once your transfer is received.
+            </div>
+          </div>
         </div>
 
         <!-- Sticky Summary Panel -->
@@ -120,8 +185,12 @@ const user = await getSessionUser(Astro.cookies);
               <strong id="sum-subtotal">{formatCad(getSubscriptionPriceCents(activeRoasts[0], '340g'))}</strong>
             </div>
             <div class="summary-row">
-              <span>Shipping</span>
+              <span id="sum-shipping-label">Delivery</span>
               <strong id="sum-shipping">$9.95</strong>
+            </div>
+            <div class="summary-row">
+              <span>Payment</span>
+              <strong id="sum-payment">Card / Stripe</strong>
             </div>
 
             <div class="summary-total">
@@ -193,11 +262,21 @@ const user = await getSessionUser(Astro.cookies);
     const freqLabels = document.querySelectorAll('.freq-option');
     const grindEl = document.getElementById('sub-grind');
     const bagsEl = document.getElementById('sub-bags');
+    const addrEl = document.getElementById('sub-shipping-addr');
+    const pickupNoteEl = document.getElementById('sub-pickup-note');
 
     const getSelection = () => {
       const checkedRoast = document.querySelector('input[name="subRoast"]:checked');
       const roastCard = checkedRoast?.closest('.roast-option');
       const checkedFreq = document.querySelector('input[name="subFreq"]:checked');
+      const fulfillmentMethod =
+        document.querySelector('input[name="subFulfillment"]:checked')?.value === 'pickup'
+          ? 'pickup'
+          : 'shipping';
+      const paymentMethod =
+        document.querySelector('input[name="subPayment"]:checked')?.value === 'etransfer'
+          ? 'etransfer'
+          : 'card';
       return {
         slug: roastCard?.dataset.slug || 'honduras-el-izote',
         name: roastCard?.dataset.name || 'Honduras — El Izote',
@@ -206,6 +285,10 @@ const user = await getSessionUser(Astro.cookies);
         grindType: grindEl?.value || 'whole-bean',
         quantity: Number(bagsEl?.value || 1),
         frequency: checkedFreq?.value || 'monthly',
+        fulfillmentMethod,
+        paymentMethod,
+        shippingAddress: addrEl?.value?.trim() || '',
+        pickupNote: pickupNoteEl?.value?.trim() || '',
       };
     };
 
@@ -213,32 +296,78 @@ const user = await getSessionUser(Astro.cookies);
       const sel = getSelection();
       roastLabels.forEach((el) => el.classList.toggle('selected', el.dataset.slug === sel.slug));
       freqLabels.forEach((el) => el.classList.toggle('selected', el.dataset.freq === sel.frequency));
+      document.querySelectorAll('[data-sub-fulfillment]').forEach((el) => {
+        el.classList.toggle('selected', el.getAttribute('data-sub-fulfillment') === sel.fulfillmentMethod);
+      });
+      document.querySelectorAll('[data-sub-payment]').forEach((el) => {
+        el.classList.toggle('selected', el.getAttribute('data-sub-payment') === sel.paymentMethod);
+      });
+
+      const addrGroup = document.getElementById('sub-shipping-addr-group');
+      const pickupGroup = document.getElementById('sub-pickup-group');
+      const etransferHint = document.getElementById('sub-etransfer-hint');
+      if (addrGroup) addrGroup.style.display = sel.fulfillmentMethod === 'shipping' ? '' : 'none';
+      if (pickupGroup) pickupGroup.style.display = sel.fulfillmentMethod === 'pickup' ? '' : 'none';
+      if (etransferHint) etransferHint.style.display = sel.paymentMethod === 'etransfer' ? '' : 'none';
 
       const subtotalCents = sel.subCents * sel.quantity;
       const isFreeShipping = subtotalCents > 10000;
-      const shippingCents = isFreeShipping ? 0 : 995;
+      const shippingCents = sel.fulfillmentMethod === 'pickup' ? 0 : isFreeShipping ? 0 : 995;
+
+      const shipOptLabel = document.getElementById('sub-ship-opt-label');
+      if (shipOptLabel) {
+        shipOptLabel.textContent = isFreeShipping ? 'FREE (over $100)' : '$9.95 (Free over $100)';
+      }
 
       document.getElementById('sum-roast').textContent = sel.name;
       document.getElementById('sum-format').textContent = `${sel.quantity} × 340g · ${GRIND_NAMES[sel.grindType]}`;
       document.getElementById('sum-cadence').textContent = FREQ_NAMES[sel.frequency];
       document.getElementById('sum-subtotal').textContent = formatCad(subtotalCents);
+      const shipLabelEl = document.getElementById('sum-shipping-label');
+      if (shipLabelEl) {
+        shipLabelEl.textContent = sel.fulfillmentMethod === 'pickup' ? 'Etobicoke Pickup' : 'Delivery';
+      }
       const shipEl = document.getElementById('sum-shipping');
       if (shipEl) {
-        shipEl.textContent = isFreeShipping ? 'FREE' : formatCad(shippingCents);
-        shipEl.style.color = isFreeShipping ? 'var(--status-success)' : 'var(--ink-primary)';
+        shipEl.textContent =
+          sel.fulfillmentMethod === 'pickup'
+            ? '$0.00 (Free)'
+            : isFreeShipping
+              ? 'FREE'
+              : formatCad(shippingCents);
+        shipEl.style.color = shippingCents === 0 ? 'var(--status-success)' : 'var(--ink-primary)';
+      }
+      const payEl = document.getElementById('sum-payment');
+      if (payEl) {
+        payEl.textContent = sel.paymentMethod === 'etransfer' ? 'Interac e-Transfer' : 'Card / Stripe';
       }
       document.getElementById('sum-price').textContent = formatCad(subtotalCents + shippingCents);
       const saved = (sel.regularCents - sel.subCents) * sel.quantity;
       document.getElementById('sum-savings').textContent = `Save ${formatCad(saved)}`;
+
+      const instantBtnEl = document.getElementById('sub-instant-btn');
+      if (instantBtnEl && !instantBtnEl.disabled) {
+        instantBtnEl.textContent =
+          sel.paymentMethod === 'etransfer'
+            ? 'Start Subscription · Interac e-Transfer'
+            : 'Start Subscription Now';
+      }
     };
 
     roastLabels.forEach((el) => el.addEventListener('click', () => setTimeout(syncSummary, 0)));
     freqLabels.forEach((el) => el.addEventListener('click', () => setTimeout(syncSummary, 0)));
+    document.querySelectorAll('input[name="subFulfillment"]').forEach((r) => r.addEventListener('change', syncSummary));
+    document.querySelectorAll('input[name="subPayment"]').forEach((r) => r.addEventListener('change', syncSummary));
     grindEl?.addEventListener('change', syncSummary);
     bagsEl?.addEventListener('change', syncSummary);
 
     document.getElementById('sub-add-cart-btn')?.addEventListener('click', () => {
       const sel = getSelection();
+      window.BurrFectCart?.setCheckoutOptions({
+        fulfillmentMethod: sel.fulfillmentMethod,
+        paymentMethod: sel.paymentMethod,
+        pickupNote: sel.pickupNote,
+      });
       window.BurrFectCart?.addItem({
         slug: sel.slug,
         name: sel.name,
@@ -258,7 +387,11 @@ const user = await getSessionUser(Astro.cookies);
       const feedback = document.getElementById('sub-builder-feedback');
 
       if (!signedIn) {
-        // Add to cart & open drawer so guest can enter email or sign in
+        window.BurrFectCart?.setCheckoutOptions({
+          fulfillmentMethod: sel.fulfillmentMethod,
+          paymentMethod: sel.paymentMethod,
+          pickupNote: sel.pickupNote,
+        });
         window.BurrFectCart?.addItem({
           slug: sel.slug,
           name: sel.name,
@@ -272,6 +405,14 @@ const user = await getSessionUser(Astro.cookies);
         return;
       }
 
+      if (sel.fulfillmentMethod === 'shipping' && !sel.shippingAddress) {
+        if (feedback) {
+          feedback.innerHTML =
+            '<div class="alert alert-error" style="margin-top:12px;">Please enter a delivery address or select Free Local Etobicoke Pickup.</div>';
+        }
+        return;
+      }
+
       instantBtn.disabled = true;
       instantBtn.textContent = 'Activating subscription...';
       if (feedback) feedback.innerHTML = '';
@@ -281,6 +422,10 @@ const user = await getSessionUser(Astro.cookies);
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            fulfillmentMethod: sel.fulfillmentMethod,
+            pickupNote: sel.pickupNote,
+            shippingAddress: sel.fulfillmentMethod === 'pickup' ? '' : sel.shippingAddress,
+            paymentMethod: sel.paymentMethod,
             items: [
               {
                 slug: sel.slug,
@@ -295,23 +440,66 @@ const user = await getSessionUser(Astro.cookies);
         });
         const data = await resp.json();
         if (!resp.ok) {
-          if (feedback) feedback.innerHTML = `<div class="alert alert-error">${data.error}</div>`;
+          if (feedback) feedback.innerHTML = `<div class="alert alert-error" style="margin-top:12px;">${data.error}</div>`;
           return;
         }
         if (data.mode === 'stripe' && data.checkoutUrl) {
           window.location.href = data.checkoutUrl;
           return;
         }
+
+        if (data.mode === 'etransfer' || data.fulfillmentMethod === 'pickup') {
+          const isEtransfer = data.mode === 'etransfer';
+          const isPickup = data.fulfillmentMethod === 'pickup';
+          const interacEmail = data.interacEmail || document.body.dataset.interacEmail || 'hello@burrfect.ca';
+          if (feedback) {
+            feedback.innerHTML = `
+              <div class="order-confirm-card" style="margin-top:14px;">
+                <span class="badge ${isEtransfer ? 'badge-amber' : 'badge-success'}">
+                  ${isEtransfer ? 'Awaiting Interac e-Transfer' : 'Subscription Order Confirmed'}
+                </span>
+                <h4>Order ${data.orderNumber}</h4>
+                ${
+                  isEtransfer
+                    ? `<div class="etransfer-info-box" style="margin:10px 0;">
+                        <strong style="display:block;margin-bottom:6px;">Interac e-Transfer Instructions</strong>
+                        <div class="order-confirm-details" style="margin:6px 0;background:#fff;">
+                          <div class="order-confirm-row"><span>Recipient Email</span><code>${interacEmail}</code></div>
+                          <div class="order-confirm-row"><span>Exact CAD Total</span><strong>${formatCad(data.totalCents)}</strong></div>
+                          <div class="order-confirm-row"><span>Memo / Reference</span><code>${data.orderNumber}</code></div>
+                        </div>
+                        <p style="margin:6px 0 0;font-size:0.79rem;">Put <strong>${data.orderNumber}</strong> in the transfer memo. Roasting begins once your transfer is received.</p>
+                      </div>`
+                    : ''
+                }
+                ${
+                  isPickup
+                    ? `<div class="pickup-info-box" style="margin:10px 0;">
+                        <strong>Local Etobicoke Pickup ($0.00):</strong> We'll email your Etobicoke pickup window &amp; exact address once freshly roasted.
+                        ${data.pickupNote ? `<div style="margin-top:4px;"><strong>Note:</strong> ${String(data.pickupNote).replace(/</g, '&lt;')}</div>` : ''}
+                      </div>`
+                    : ''
+                }
+                <a href="/account?order=${encodeURIComponent(data.orderNumber)}" class="btn btn-dark btn-sm" style="width:100%;margin-top:6px;">
+                  View Order in Account Dashboard &rarr;
+                </a>
+              </div>
+            `;
+          }
+          window.BurrFectCart?.showToast(`Order ${data.orderNumber} saved!`);
+          return;
+        }
+
         if (data.redirectUrl) {
           window.location.href = data.redirectUrl;
         }
       } catch {
         if (feedback) {
-          feedback.innerHTML = '<div class="alert alert-error">Could not start subscription right now.</div>';
+          feedback.innerHTML = '<div class="alert alert-error" style="margin-top:12px;">Could not start subscription right now.</div>';
         }
       } finally {
         instantBtn.disabled = false;
-        instantBtn.textContent = 'Start Subscription Now';
+        syncSummary();
       }
     });
 

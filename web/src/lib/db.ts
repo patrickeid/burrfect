@@ -21,6 +21,8 @@ export interface OrderRow {
   customer_email: string;
   customer_name: string;
   shipping_address: string;
+  fulfillment_method: string;
+  pickup_note: string;
   order_type: string;
   payment_mode: string;
   stripe_session_id: string | null;
@@ -29,6 +31,10 @@ export interface OrderRow {
   shipping_cents: number;
   total_cents: number;
   created_at: string;
+}
+
+export function getInteracEmail(): string {
+  return (process.env.INTERAC_EMAIL || import.meta.env?.INTERAC_EMAIL || 'hello@burrfect.ca').trim();
 }
 
 export interface OrderItemRow {
@@ -142,6 +148,8 @@ async function initDb(): Promise<Client> {
         customer_email TEXT NOT NULL,
         customer_name TEXT NOT NULL,
         shipping_address TEXT NOT NULL DEFAULT '',
+        fulfillment_method TEXT NOT NULL DEFAULT 'shipping',
+        pickup_note TEXT NOT NULL DEFAULT '',
         order_type TEXT NOT NULL DEFAULT 'one_time',
         payment_mode TEXT NOT NULL DEFAULT 'demo',
         stripe_session_id TEXT,
@@ -203,8 +211,20 @@ async function initDb(): Promise<Client> {
     'write'
   );
 
+  await migrateOrdersTable(client);
   await seedDemoData(client);
   return client;
+}
+
+async function migrateOrdersTable(db: Client): Promise<void> {
+  const info = await db.execute('PRAGMA table_info(orders)');
+  const cols = new Set(info.rows.map((r) => String(r.name)));
+  if (!cols.has('fulfillment_method')) {
+    await db.execute("ALTER TABLE orders ADD COLUMN fulfillment_method TEXT NOT NULL DEFAULT 'shipping'");
+  }
+  if (!cols.has('pickup_note')) {
+    await db.execute("ALTER TABLE orders ADD COLUMN pickup_note TEXT NOT NULL DEFAULT ''");
+  }
 }
 
 export async function getDb(): Promise<Client> {

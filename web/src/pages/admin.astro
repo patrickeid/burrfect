@@ -36,6 +36,12 @@ const STATUS_META: Record<
   string,
   { label: string; badgeClass: string; nextStatus: string | null; nextLabel: string | null }
 > = {
+  awaiting_etransfer: {
+    label: 'Awaiting e-Transfer',
+    badgeClass: 'badge-amber',
+    nextStatus: 'paid',
+    nextLabel: 'Mark e-Transfer Paid',
+  },
   pending: {
     label: 'Pending',
     badgeClass: 'badge-amber',
@@ -112,6 +118,8 @@ let roastBatches: RoastBatchEntry[] = [];
 let openOrderQueue: Array<{ key: string; productName: string; grind: string; bagSize: string; bags: number }> = [];
 
 let totalRevenueCents = 0;
+let awaitingEtransferCount = 0;
+let awaitingEtransferCents = 0;
 let totalOrdersCount = 0;
 let toRoastOrdersCount = 0;
 let activeSubsCount = 0;
@@ -157,6 +165,8 @@ if (access.authorized) {
       ...o,
       id,
       user_id: o.user_id !== null ? Number(o.user_id) : null,
+      fulfillment_method: String(o.fulfillment_method ?? 'shipping'),
+      pickup_note: String(o.pickup_note ?? ''),
       subtotal_cents: Number(o.subtotal_cents),
       shipping_cents: Number(o.shipping_cents),
       total_cents: Number(o.total_cents),
@@ -187,8 +197,11 @@ if (access.authorized) {
 
   totalOrdersCount = orders.length;
   totalRevenueCents = orders
-    .filter((o) => o.status !== 'cancelled')
+    .filter((o) => o.status !== 'cancelled' && o.status !== 'awaiting_etransfer')
     .reduce((sum, o) => sum + o.total_cents, 0);
+  const awaitingOrders = orders.filter((o) => o.status === 'awaiting_etransfer');
+  awaitingEtransferCount = awaitingOrders.length;
+  awaitingEtransferCents = awaitingOrders.reduce((sum, o) => sum + o.total_cents, 0);
   toRoastOrdersCount = orders.filter((o) => o.status === 'pending' || o.status === 'paid').length;
 
   const activeSubs = subscriptions.filter((s) => s.status === 'active');
@@ -370,15 +383,20 @@ if (access.authorized) {
           <!-- Roastery Summary KPI Strip -->
           <div class="grid-4 admin-kpi-grid">
             <div class="kpi-card kpi-highlight">
-              <span class="kpi-label">Total Revenue</span>
+              <span class="kpi-label">Confirmed Revenue</span>
               <strong class="kpi-value">{formatCad(totalRevenueCents)}</strong>
-              <span class="kpi-sub">Excluding cancelled orders (CAD)</span>
+              <span class="kpi-sub">
+                {awaitingEtransferCount > 0
+                  ? `+ ${formatCad(awaitingEtransferCents)} awaiting e-Transfer (${awaitingEtransferCount})`
+                  : 'Excluding cancelled orders (CAD)'}
+              </span>
             </div>
             <div class="kpi-card">
               <span class="kpi-label">Total Orders</span>
               <strong class="kpi-value">{totalOrdersCount}</strong>
               <span class="kpi-sub">
                 <strong id="kpi-to-roast-count">{toRoastOrdersCount}</strong> awaiting roast
+                {awaitingEtransferCount > 0 ? ` · ${awaitingEtransferCount} awaiting e-Transfer` : ''}
               </span>
             </div>
             <div class="kpi-card">
@@ -452,7 +470,7 @@ if (access.authorized) {
               <div class="open-orders-queue">
                 <div class="open-orders-queue-head">
                   <span class="badge badge-amber">Action Needed</span>
-                  <strong>Unroasted Customer Orders ({toRoastOrdersCount})</strong>
+                  <strong>Paid Orders Ready to Roast ({toRoastOrdersCount})</strong>
                 </div>
                 <div class="open-orders-chips">
                   {openOrderQueue.map((item) => (
@@ -461,6 +479,13 @@ if (access.authorized) {
                     </span>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {awaitingEtransferCount > 0 && (
+              <div class="etransfer-info-box" style="margin-top:14px;margin-bottom:0;">
+                <strong>{awaitingEtransferCount} {awaitingEtransferCount === 1 ? 'order' : 'orders'} awaiting Interac e-Transfer ({formatCad(awaitingEtransferCents)}):</strong>{' '}
+                Held out of the Roast Batch Summary until payment arrives. Click <strong>Mark e-Transfer Paid</strong> below once received.
               </div>
             )}
           </section>
@@ -474,6 +499,9 @@ if (access.authorized) {
               </div>
               <div class="admin-filter-pills" role="tablist" aria-label="Filter orders by status">
                 <button type="button" class="filter-pill active" data-order-filter="all">All</button>
+                <button type="button" class="filter-pill" data-order-filter="awaiting_etransfer">
+                  Awaiting e-Transfer{awaitingEtransferCount > 0 ? ` (${awaitingEtransferCount})` : ''}
+                </button>
                 <button type="button" class="filter-pill" data-order-filter="to-roast">To Roast</button>
                 <button type="button" class="filter-pill" data-order-filter="roasted">Roasted</button>
                 <button type="button" class="filter-pill" data-order-filter="shipped">Shipped</button>
@@ -505,6 +533,8 @@ if (access.authorized) {
                         nextStatus: 'roasted',
                         nextLabel: 'Mark Roasted',
                       };
+                      const isPickup = order.fulfillment_method === 'pickup';
+                      const isEtransfer = order.payment_mode === 'etransfer';
                       return (
                         <tr data-order-id={order.id} data-order-status={order.status}>
                           <td data-label="Order">
@@ -512,16 +542,29 @@ if (access.authorized) {
                             <span class="cell-sub">{order.created_at.slice(0, 10)}</span>
                             <div class="cell-badges">
                               <span class="badge badge-dark">{order.order_type.replace('_', ' ')}</span>
-                              <span class="badge badge-dark">{order.payment_mode === 'stripe' ? 'Stripe' : 'Demo'}</span>
+                              {isEtransfer ? (
+                                <span class="badge badge-copper">Interac e-Transfer</span>
+                              ) : (
+                                <span class="badge badge-dark">{order.payment_mode === 'stripe' ? 'Stripe' : 'Demo'}</span>
+                              )}
                             </div>
                           </td>
-                          <td data-label="Customer">
+                          <td data-label="Customer & Fulfillment">
                             <strong>{order.customer_name || 'Guest Customer'}</strong>
                             <a href={`mailto:${order.customer_email}`} class="cell-link">
                               {order.customer_email}
                             </a>
+                            {isPickup ? (
+                              <div class="cell-badges" style="margin-top:6px;">
+                                <span class="badge badge-teal">Etobicoke Pickup ($0)</span>
+                              </div>
+                            ) : null}
                             <span class="cell-address">
-                              {order.shipping_address ? order.shipping_address : 'No delivery address provided'}
+                              {isPickup
+                                ? order.pickup_note
+                                  ? `Pickup note: ${order.pickup_note}`
+                                  : 'Local Etobicoke Pickup (coordinate via email)'
+                                : order.shipping_address || 'No delivery address provided'}
                             </span>
                           </td>
                           <td data-label="Items & Grind">
@@ -542,9 +585,11 @@ if (access.authorized) {
                           <td data-label="Total">
                             <strong class="order-total-cell">{formatCad(order.total_cents)}</strong>
                             <span class="cell-sub">
-                              {order.shipping_cents === 0
-                                ? 'Free Shipping'
-                                : `Ship ${formatCad(order.shipping_cents)}`}
+                              {isPickup
+                                ? 'Etobicoke Pickup ($0)'
+                                : order.shipping_cents === 0
+                                  ? 'Free Shipping'
+                                  : `Ship ${formatCad(order.shipping_cents)}`}
                             </span>
                           </td>
                           <td data-label="Status">
@@ -553,7 +598,7 @@ if (access.authorized) {
                               <div class="status-controls">
                                 <button
                                   type="button"
-                                  class="btn btn-primary btn-sm js-advance-status"
+                                  class={`btn btn-sm js-advance-status ${order.status === 'awaiting_etransfer' ? 'btn-teal' : 'btn-primary'}`}
                                   data-order-id={order.id}
                                   data-next-status={meta.nextStatus ?? ''}
                                   style={meta.nextStatus ? '' : 'display:none;'}
@@ -565,6 +610,7 @@ if (access.authorized) {
                                   aria-label={`Change status for ${order.order_number}`}
                                   data-order-id={order.id}
                                 >
+                                  <option value="awaiting_etransfer" selected={order.status === 'awaiting_etransfer'}>Awaiting e-Transfer</option>
                                   <option value="pending" selected={order.status === 'pending'}>Pending</option>
                                   <option value="paid" selected={order.status === 'paid'}>Paid (To Roast)</option>
                                   <option value="roasted" selected={order.status === 'roasted'}>Roasted</option>
@@ -777,6 +823,12 @@ if (access.authorized) {
 
     // Order status workflow helpers
     const STATUS_MAP = {
+      awaiting_etransfer: {
+        label: 'Awaiting e-Transfer',
+        badgeClass: 'badge-amber',
+        nextStatus: 'paid',
+        nextLabel: 'Mark e-Transfer Paid',
+      },
       pending: { label: 'Pending', badgeClass: 'badge-amber', nextStatus: 'roasted', nextLabel: 'Mark Roasted' },
       paid: { label: 'Paid · To Roast', badgeClass: 'badge-amber', nextStatus: 'roasted', nextLabel: 'Mark Roasted' },
       roasted: { label: 'Roasted', badgeClass: 'badge-copper', nextStatus: 'shipped', nextLabel: 'Mark Shipped' },
@@ -837,6 +889,7 @@ if (access.authorized) {
         }
         if (advanceBtn) {
           advanceBtn.setAttribute('data-next-status', meta.nextStatus);
+          advanceBtn.className = `btn btn-sm js-advance-status ${nextStatus === 'awaiting_etransfer' ? 'btn-teal' : 'btn-primary'}`;
           if (meta.nextStatus) {
             advanceBtn.style.display = '';
             advanceBtn.textContent = `${meta.nextLabel} →`;
@@ -846,6 +899,16 @@ if (access.authorized) {
         }
         applyOrderFilter();
         window.BurrFectCart?.showToast(`Order ${data.orderNumber} marked ${meta.label}`);
+
+        // Refresh KPIs and Roast Batch Summary whenever payment or roast-queue status changes
+        if (
+          prevStatus === 'awaiting_etransfer' ||
+          nextStatus === 'awaiting_etransfer' ||
+          prevStatus === 'paid' ||
+          nextStatus === 'paid'
+        ) {
+          window.location.reload();
+        }
       } catch {
         if (selectEl) selectEl.value = prevStatus;
         if (feedbackEl) {
