@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { getDb, generateOrderNumber, getInteracEmail, getNextRoastDate } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
+import { sendOrderConfirmationEmail } from '@/lib/email';
 import {
   calculateShippingCents,
   getProductBySlug,
@@ -271,6 +272,29 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       await db.batch(statements, 'write');
     }
 
+    const resolvedCustomerName = customerName || customerEmail.split('@')[0];
+    const emailResult = await sendOrderConfirmationEmail({
+      orderNumber,
+      customerEmail,
+      customerName: resolvedCustomerName,
+      fulfillmentMethod,
+      shippingAddress: fulfillmentMethod === 'pickup' ? undefined : shippingAddress,
+      pickupNote,
+      paymentMethod,
+      subtotalCents,
+      shippingCents,
+      totalCents,
+      items: validatedItems.map((line) => ({
+        productName: line.product.name,
+        bagSize: line.bagSize,
+        grindType: line.grindType,
+        purchaseType: line.purchaseType,
+        frequency: line.frequency,
+        quantity: line.quantity,
+        lineTotalCents: line.lineTotalCents,
+      })),
+    });
+
     return new Response(
       JSON.stringify({
         ok: true,
@@ -282,6 +306,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         pickupNote,
         paymentMethod,
         interacEmail,
+        emailSent: emailResult.ok,
         subtotalCents,
         shippingCents,
         totalCents,
