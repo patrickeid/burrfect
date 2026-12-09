@@ -212,7 +212,7 @@ async function initDb(): Promise<Client> {
   );
 
   await migrateOrdersTable(client);
-  await seedDemoData(client);
+  await cleanupDemoData(client);
   return client;
 }
 
@@ -227,6 +227,28 @@ async function migrateOrdersTable(db: Client): Promise<void> {
   }
 }
 
+async function cleanupDemoData(db: Client): Promise<void> {
+  const demoCheck = await db.execute({
+    sql: `SELECT 1 FROM users WHERE email = 'demo@burrfect.ca'
+          UNION
+          SELECT 1 FROM orders WHERE customer_email = 'demo@burrfect.ca'
+          LIMIT 1`,
+    args: [],
+  });
+  if (demoCheck.rows.length === 0) return;
+
+  await db.batch(
+    [
+      "DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE customer_email = 'demo@burrfect.ca' OR user_id IN (SELECT id FROM users WHERE email = 'demo@burrfect.ca'))",
+      "DELETE FROM orders WHERE customer_email = 'demo@burrfect.ca' OR user_id IN (SELECT id FROM users WHERE email = 'demo@burrfect.ca')",
+      "DELETE FROM subscriptions WHERE user_id IN (SELECT id FROM users WHERE email = 'demo@burrfect.ca')",
+      "DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE email = 'demo@burrfect.ca')",
+      "DELETE FROM users WHERE email = 'demo@burrfect.ca'",
+    ],
+    'write'
+  );
+}
+
 export async function getDb(): Promise<Client> {
   if (!initPromise) {
     initPromise = initDb().catch((err) => {
@@ -235,287 +257,6 @@ export async function getDb(): Promise<Client> {
     });
   }
   return initPromise;
-}
-
-async function seedDemoData(db: Client): Promise<void> {
-  const existing = await db.execute({
-    sql: 'SELECT id FROM users WHERE email = ?',
-    args: ['demo@burrfect.ca'],
-  });
-  if (existing.rows.length > 0) return;
-
-  await db.execute({
-    sql: `INSERT OR IGNORE INTO users (first_name, last_name, email, phone, password_hash, created_at)
-          VALUES (?, ?, ?, ?, ?, ?)`,
-    args: [
-      'Alex',
-      'Tremblay',
-      'demo@burrfect.ca',
-      '(514) 555-0192',
-      hashPassword('coffee123'),
-      '2026-08-14 09:30:00',
-    ],
-  });
-
-  const userRes = await db.execute({
-    sql: 'SELECT id FROM users WHERE email = ?',
-    args: ['demo@burrfect.ca'],
-  });
-  if (userRes.rows.length === 0) return;
-  const userId = Number(userRes.rows[0].id);
-
-  // Guard against concurrent serverless cold starts seeding twice
-  const existingOrders = await db.execute({
-    sql: 'SELECT id FROM orders WHERE order_number = ?',
-    args: ['BF-2026-1041'],
-  });
-  if (existingOrders.rows.length > 0) return;
-
-  // Seed 2 active monthly 340g subscriptions
-  await db.batch(
-    [
-      {
-        sql: `INSERT INTO subscriptions (
-          user_id, product_slug, product_name, bag_size, grind_type, frequency,
-          bags_per_delivery, unit_price_cents, status, next_roast_date, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [
-          userId,
-          'ethiopia-yirgacheffe-aricha',
-          'Ethiopia — Yirgacheffe Aricha',
-          '340g',
-          'whole-bean',
-          'monthly',
-          1,
-          1980,
-          'active',
-          addDaysIso(12),
-          '2026-09-01 10:15:00',
-          '2026-11-01 10:15:00',
-        ],
-      },
-      {
-        sql: `INSERT INTO subscriptions (
-          user_id, product_slug, product_name, bag_size, grind_type, frequency,
-          bags_per_delivery, unit_price_cents, status, next_roast_date, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [
-          userId,
-          'honduras-el-izote',
-          'Honduras — El Izote',
-          '340g',
-          'espresso',
-          'monthly',
-          2,
-          1980,
-          'active',
-          addDaysIso(19),
-          '2026-10-05 14:20:00',
-          '2026-11-05 14:20:00',
-        ],
-      },
-    ],
-    'write'
-  );
-
-  // Seed 3 historical orders
-  const o1 = await db.execute({
-    sql: `INSERT OR IGNORE INTO orders (
-      order_number, user_id, customer_email, customer_name, shipping_address,
-      order_type, payment_mode, status, subtotal_cents, shipping_cents, total_cents, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    args: [
-      'BF-2026-1041',
-      userId,
-      'demo@burrfect.ca',
-      'Alex Tremblay',
-      '420 Rue Saint-Paul O, Montréal, QC',
-      'one_time',
-      'demo',
-      'delivered',
-      4400,
-      995,
-      5395,
-      '2026-09-04 11:12:00',
-    ],
-  });
-
-  if (o1.lastInsertRowid) {
-    const o1Id = Number(o1.lastInsertRowid);
-    await db.batch(
-      [
-        {
-          sql: `INSERT INTO order_items (
-            order_id, product_slug, product_name, bag_size, grind_type, purchase_type,
-            frequency, quantity, unit_price_cents, line_total_cents
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          args: [
-            o1Id,
-            'honduras-el-izote',
-            'Honduras — El Izote',
-            '340g',
-            'whole-bean',
-            'one_time',
-            null,
-            1,
-            2200,
-            2200,
-          ],
-        },
-        {
-          sql: `INSERT INTO order_items (
-            order_id, product_slug, product_name, bag_size, grind_type, purchase_type,
-            frequency, quantity, unit_price_cents, line_total_cents
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          args: [
-            o1Id,
-            'mexico-chiapas-nantic',
-            'Mexico — Chiapas Nantic RFA',
-            '340g',
-            'pourover',
-            'one_time',
-            null,
-            1,
-            2200,
-            2200,
-          ],
-        },
-      ],
-      'write'
-    );
-  }
-
-  const o2 = await db.execute({
-    sql: `INSERT OR IGNORE INTO orders (
-      order_number, user_id, customer_email, customer_name, shipping_address,
-      order_type, payment_mode, status, subtotal_cents, shipping_cents, total_cents, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    args: [
-      'BF-2026-1088',
-      userId,
-      'demo@burrfect.ca',
-      'Alex Tremblay',
-      '420 Rue Saint-Paul O, Montréal, QC',
-      'subscription',
-      'demo',
-      'delivered',
-      5940,
-      995,
-      6935,
-      '2026-10-05 14:20:00',
-    ],
-  });
-
-  if (o2.lastInsertRowid) {
-    const o2Id = Number(o2.lastInsertRowid);
-    await db.batch(
-      [
-        {
-          sql: `INSERT INTO order_items (
-            order_id, product_slug, product_name, bag_size, grind_type, purchase_type,
-            frequency, quantity, unit_price_cents, line_total_cents
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          args: [
-            o2Id,
-            'ethiopia-yirgacheffe-aricha',
-            'Ethiopia — Yirgacheffe Aricha',
-            '340g',
-            'whole-bean',
-            'subscription',
-            'monthly',
-            1,
-            1980,
-            1980,
-          ],
-        },
-        {
-          sql: `INSERT INTO order_items (
-            order_id, product_slug, product_name, bag_size, grind_type, purchase_type,
-            frequency, quantity, unit_price_cents, line_total_cents
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          args: [
-            o2Id,
-            'honduras-el-izote',
-            'Honduras — El Izote',
-            '340g',
-            'espresso',
-            'subscription',
-            'monthly',
-            2,
-            1980,
-            3960,
-          ],
-        },
-      ],
-      'write'
-    );
-  }
-
-  const o3 = await db.execute({
-    sql: `INSERT OR IGNORE INTO orders (
-      order_number, user_id, customer_email, customer_name, shipping_address,
-      order_type, payment_mode, status, subtotal_cents, shipping_cents, total_cents, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    args: [
-      'BF-2026-1124',
-      userId,
-      'demo@burrfect.ca',
-      'Alex Tremblay',
-      '420 Rue Saint-Paul O, Montréal, QC',
-      'subscription',
-      'demo',
-      'shipped',
-      5940,
-      995,
-      6935,
-      '2026-11-05 08:45:00',
-    ],
-  });
-
-  if (o3.lastInsertRowid) {
-    const o3Id = Number(o3.lastInsertRowid);
-    await db.batch(
-      [
-        {
-          sql: `INSERT INTO order_items (
-            order_id, product_slug, product_name, bag_size, grind_type, purchase_type,
-            frequency, quantity, unit_price_cents, line_total_cents
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          args: [
-            o3Id,
-            'ethiopia-yirgacheffe-aricha',
-            'Ethiopia — Yirgacheffe Aricha',
-            '340g',
-            'whole-bean',
-            'subscription',
-            'monthly',
-            1,
-            1980,
-            1980,
-          ],
-        },
-        {
-          sql: `INSERT INTO order_items (
-            order_id, product_slug, product_name, bag_size, grind_type, purchase_type,
-            frequency, quantity, unit_price_cents, line_total_cents
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          args: [
-            o3Id,
-            'honduras-el-izote',
-            'Honduras — El Izote',
-            '340g',
-            'espresso',
-            'subscription',
-            'monthly',
-            2,
-            1980,
-            3960,
-          ],
-        },
-      ],
-      'write'
-    );
-  }
 }
 
 export function generateOrderNumber(): string {

@@ -190,7 +190,7 @@ if (user) {
               </div>
               <div class="form-group">
                 <label for="reg-phone">Phone (optional)</label>
-                <input id="reg-phone" type="tel" class="input" placeholder="(514) 555-0199" autocomplete="tel" />
+                <input id="reg-phone" type="tel" class="input" placeholder="(416) 555-0199" autocomplete="tel" />
               </div>
               <div class="form-group">
                 <label for="reg-password">Password (min 6 characters)</label>
@@ -199,19 +199,6 @@ if (user) {
               <button type="submit" class="btn btn-primary" style="width:100%;">Create BurrFect Account</button>
             </form>
           </div>
-
-          <aside class="demo-callout-card">
-            <span class="badge badge-teal" style="margin-bottom:12px;">Instant Demo Access</span>
-            <h2 style="font-size:1.65rem;margin-bottom:10px;">{t.account.demoBannerTitle}</h2>
-            <p style="color:var(--ink-secondary);margin-bottom:18px;">{t.account.demoBannerBody}</p>
-            <div class="demo-creds-box">
-              <div><span>Email:</span> <code>demo@burrfect.ca</code></div>
-              <div><span>Password:</span> <code>coffee123</code></div>
-            </div>
-            <button type="button" id="fill-demo-btn" class="btn btn-dark" style="width:100%;margin-top:16px;">
-              {t.account.demoFillBtn} &rarr;
-            </button>
-          </aside>
         </div>
       ) : (
         <div class="dashboard-wrap">
@@ -457,20 +444,6 @@ if (user) {
       });
     });
 
-    // Demo Credentials Auto-Fill + Submit
-    document.getElementById('fill-demo-btn')?.addEventListener('click', () => {
-      const emailEl = document.getElementById('login-email');
-      const passEl = document.getElementById('login-password');
-      if (emailEl && passEl) {
-        emailEl.value = 'demo@burrfect.ca';
-        passEl.value = 'coffee123';
-        tabs.forEach((t) => t.classList.toggle('active', t.getAttribute('data-tab') === 'login'));
-        if (loginForm) loginForm.style.display = '';
-        if (regForm) regForm.style.display = 'none';
-        loginForm?.requestSubmit();
-      }
-    });
-
     // Sign In
     loginForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -584,11 +557,7 @@ if (user) {
   }
 
   .auth-layout {
-    display: grid;
-    grid-template-columns: 1.1fr 0.9fr;
-    gap: 32px;
-    align-items: start;
-    max-width: 960px;
+    max-width: 500px;
     margin: 0 auto;
   }
 

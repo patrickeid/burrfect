@@ -3,7 +3,7 @@ import type { AstroCookies } from 'astro';
 import { getSessionUser, type PublicUser } from './auth';
 
 export const ADMIN_AUTH_COOKIE = 'burrfect_admin_auth';
-const DEFAULT_ADMIN_EMAILS = ['hello@burrfect.ca', 'demo@burrfect.ca'];
+const DEFAULT_ADMIN_EMAILS = ['hello@burrfect.ca'];
 
 export function getAllowedAdminEmails(): string[] {
   const raw = (process.env.ADMIN_EMAIL || import.meta.env?.ADMIN_EMAIL || '').trim();
