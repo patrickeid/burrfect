@@ -11,6 +11,7 @@ export interface UserRow {
   email: string;
   phone: string;
   password_hash: string;
+  stripe_customer_id?: string | null;
   created_at: string;
 }
 
@@ -26,6 +27,9 @@ export interface OrderRow {
   order_type: string;
   payment_mode: string;
   stripe_session_id: string | null;
+  stripe_payment_intent_id?: string | null;
+  stripe_subscription_id?: string | null;
+  idempotency_key?: string | null;
   status: string;
   subtotal_cents: number;
   shipping_cents: number;
@@ -63,6 +67,9 @@ export interface SubscriptionRow {
   unit_price_cents: number;
   status: string;
   next_roast_date: string;
+  stripe_subscription_id?: string | null;
+  stripe_customer_id?: string | null;
+  cancel_at_period_end?: number;
   created_at: string;
   updated_at: string;
 }
@@ -207,23 +214,58 @@ async function initDb(): Promise<Client> {
         interest TEXT NOT NULL DEFAULT 'roast-list',
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       )`,
+      `CREATE TABLE IF NOT EXISTS stripe_events (
+        event_id TEXT PRIMARY KEY,
+        event_type TEXT NOT NULL,
+        processed_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
     ],
     'write'
   );
 
-  await migrateOrdersTable(client);
+  await migrateSchema(client);
   await cleanupDemoData(client);
   return client;
 }
 
-async function migrateOrdersTable(db: Client): Promise<void> {
-  const info = await db.execute('PRAGMA table_info(orders)');
-  const cols = new Set(info.rows.map((r) => String(r.name)));
-  if (!cols.has('fulfillment_method')) {
+async function migrateSchema(db: Client): Promise<void> {
+  const [orderInfo, userInfo, subInfo] = await Promise.all([
+    db.execute('PRAGMA table_info(orders)'),
+    db.execute('PRAGMA table_info(users)'),
+    db.execute('PRAGMA table_info(subscriptions)'),
+  ]);
+
+  const orderCols = new Set(orderInfo.rows.map((r) => String(r.name)));
+  if (!orderCols.has('fulfillment_method')) {
     await db.execute("ALTER TABLE orders ADD COLUMN fulfillment_method TEXT NOT NULL DEFAULT 'shipping'");
   }
-  if (!cols.has('pickup_note')) {
+  if (!orderCols.has('pickup_note')) {
     await db.execute("ALTER TABLE orders ADD COLUMN pickup_note TEXT NOT NULL DEFAULT ''");
+  }
+  if (!orderCols.has('stripe_payment_intent_id')) {
+    await db.execute('ALTER TABLE orders ADD COLUMN stripe_payment_intent_id TEXT');
+  }
+  if (!orderCols.has('stripe_subscription_id')) {
+    await db.execute('ALTER TABLE orders ADD COLUMN stripe_subscription_id TEXT');
+  }
+  if (!orderCols.has('idempotency_key')) {
+    await db.execute('ALTER TABLE orders ADD COLUMN idempotency_key TEXT');
+  }
+
+  const userCols = new Set(userInfo.rows.map((r) => String(r.name)));
+  if (!userCols.has('stripe_customer_id')) {
+    await db.execute('ALTER TABLE users ADD COLUMN stripe_customer_id TEXT');
+  }
+
+  const subCols = new Set(subInfo.rows.map((r) => String(r.name)));
+  if (!subCols.has('stripe_subscription_id')) {
+    await db.execute('ALTER TABLE subscriptions ADD COLUMN stripe_subscription_id TEXT');
+  }
+  if (!subCols.has('stripe_customer_id')) {
+    await db.execute('ALTER TABLE subscriptions ADD COLUMN stripe_customer_id TEXT');
+  }
+  if (!subCols.has('cancel_at_period_end')) {
+    await db.execute('ALTER TABLE subscriptions ADD COLUMN cancel_at_period_end INTEGER NOT NULL DEFAULT 0');
   }
 }
 

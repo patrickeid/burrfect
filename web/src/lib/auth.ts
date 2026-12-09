@@ -11,6 +11,7 @@ export interface PublicUser {
   lastName: string;
   email: string;
   phone: string;
+  stripeCustomerId: string | null;
   createdAt: string;
 }
 
@@ -21,6 +22,7 @@ export function toPublicUser(row: UserRow): PublicUser {
     lastName: String(row.last_name),
     email: String(row.email),
     phone: String(row.phone ?? ''),
+    stripeCustomerId: row.stripe_customer_id ? String(row.stripe_customer_id) : null,
     createdAt: String(row.created_at),
   };
 }
@@ -64,7 +66,7 @@ export async function getSessionUser(cookies: AstroCookies): Promise<PublicUser 
 
   const db = await getDb();
   const res = await db.execute({
-    sql: `SELECT u.id, u.first_name, u.last_name, u.email, u.phone, u.password_hash, u.created_at, s.expires_at
+    sql: `SELECT u.id, u.first_name, u.last_name, u.email, u.phone, u.password_hash, u.stripe_customer_id, u.created_at, s.expires_at
           FROM sessions s
           JOIN users u ON u.id = s.user_id
           WHERE s.token = ?`,

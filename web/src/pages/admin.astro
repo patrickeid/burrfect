@@ -197,12 +197,19 @@ if (access.authorized) {
 
   totalOrdersCount = orders.length;
   totalRevenueCents = orders
-    .filter((o) => o.status !== 'cancelled' && o.status !== 'awaiting_etransfer')
+    .filter(
+      (o) =>
+        o.status !== 'cancelled' &&
+        o.status !== 'awaiting_etransfer' &&
+        !(o.payment_mode === 'stripe' && o.status === 'pending')
+    )
     .reduce((sum, o) => sum + o.total_cents, 0);
   const awaitingOrders = orders.filter((o) => o.status === 'awaiting_etransfer');
   awaitingEtransferCount = awaitingOrders.length;
   awaitingEtransferCents = awaitingOrders.reduce((sum, o) => sum + o.total_cents, 0);
-  toRoastOrdersCount = orders.filter((o) => o.status === 'pending' || o.status === 'paid').length;
+  toRoastOrdersCount = orders.filter(
+    (o) => o.status === 'paid' || (o.status === 'pending' && o.payment_mode !== 'stripe')
+  ).length;
 
   const activeSubs = subscriptions.filter((s) => s.status === 'active');
   activeSubsCount = activeSubs.length;
@@ -283,7 +290,7 @@ if (access.authorized) {
     { key: string; productName: string; grind: string; bagSize: string; bags: number }
   >();
   for (const order of orders) {
-    if (order.status !== 'pending' && order.status !== 'paid') continue;
+    if (order.status !== 'paid' && !(order.status === 'pending' && order.payment_mode !== 'stripe')) continue;
     for (const item of order.items) {
       const grind = GRIND_LABELS[item.grind_type] ?? item.grind_type;
       const key = `${item.product_name}|${grind}|${item.bag_size}`;

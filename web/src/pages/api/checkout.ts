@@ -1,7 +1,16 @@
 import type { APIRoute } from 'astro';
+import type Stripe from 'stripe';
 import { getDb, generateOrderNumber, getInteracEmail, getNextRoastDate } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
 import { sendOrderConfirmationEmail } from '@/lib/email';
+import {
+  findCatalogSubscriptionPriceId,
+  getOrCreateStripeCustomer,
+  getSiteOrigin,
+  getStripeClient,
+  isStripeAutomaticTaxEnabled,
+  isStripeConfigured,
+} from '@/lib/stripe';
 import {
   calculateShippingCents,
   getProductBySlug,
@@ -123,86 +132,297 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     const shippingCents = fulfillmentMethod === 'pickup' ? 0 : calculateShippingCents(subtotalCents);
     const totalCents = subtotalCents + shippingCents;
     const interacEmail = getInteracEmail();
+    const resolvedCustomerName = customerName || customerEmail.split('@')[0];
+    const db = await getDb();
 
-    // Stripe-ready branch: only used for card payments when STRIPE_SECRET_KEY is configured
-    const stripeKey = process.env.STRIPE_SECRET_KEY || import.meta.env?.STRIPE_SECRET_KEY;
-    if (paymentMethod === 'card' && stripeKey && !body.forceDemo) {
-      const siteUrl = process.env.PUBLIC_SITE_URL || import.meta.env?.PUBLIC_SITE_URL || new URL(request.url).origin;
-      const params = new URLSearchParams();
-      params.set('mode', hasSub ? 'subscription' : 'payment');
-      params.set('customer_email', customerEmail);
-      params.set('success_url', `${siteUrl}/account?checkout=stripe_success&session_id={CHECKOUT_SESSION_ID}`);
-      params.set('cancel_url', `${siteUrl}/shop?checkout=cancelled`);
-      params.set('metadata[fulfillment_method]', fulfillmentMethod);
-      if (pickupNote) params.set('metadata[pickup_note]', pickupNote);
+    // Stripe Checkout Session branch (official SDK + durable pending order + idempotency key)
+    if (paymentMethod === 'card' && isStripeConfigured() && !body.forceDemo) {
+      const stripe = getStripeClient();
+      const siteUrl = getSiteOrigin(request.url);
+      const clientIdemKey = String(body.idempotencyKey ?? '').trim().slice(0, 120);
 
-      validatedItems.forEach((line, idx) => {
-        params.set(`line_items[${idx}][quantity]`, String(line.quantity));
-        params.set(`line_items[${idx}][price_data][currency]`, 'cad');
-        params.set(`line_items[${idx}][price_data][unit_amount]`, String(line.unitPriceCents));
-        params.set(
-          `line_items[${idx}][price_data][product_data][name]`,
-          `${line.product.name} (${line.bagSize}, ${line.grindType})`
-        );
-        if (hasSub && line.purchaseType === 'subscription') {
-          const interval = line.frequency === 'weekly' || line.frequency === 'biweekly' ? 'week' : 'month';
-          const count = line.frequency === 'biweekly' ? '2' : '1';
-          params.set(`line_items[${idx}][price_data][recurring][interval]`, interval);
-          params.set(`line_items[${idx}][price_data][recurring][interval_count]`, count);
-        }
-      });
-
-      if (shippingCents > 0) {
-        const sIdx = validatedItems.length;
-        params.set(`line_items[${sIdx}][quantity]`, '1');
-        params.set(`line_items[${sIdx}][price_data][currency]`, 'cad');
-        params.set(`line_items[${sIdx}][price_data][unit_amount]`, String(shippingCents));
-        params.set(
-          `line_items[${sIdx}][price_data][product_data][name]`,
-          'Standard Canadian Shipping (Free on orders over $100)'
-        );
-        if (hasSub) {
-          const firstSub = validatedItems.find((l) => l.purchaseType === 'subscription');
-          const interval =
-            firstSub?.frequency === 'weekly' || firstSub?.frequency === 'biweekly' ? 'week' : 'month';
-          const count = firstSub?.frequency === 'biweekly' ? '2' : '1';
-          params.set(`line_items[${sIdx}][price_data][recurring][interval]`, interval);
-          params.set(`line_items[${sIdx}][price_data][recurring][interval_count]`, count);
+      // Replay existing session if client retried with the same idempotency key
+      if (clientIdemKey) {
+        const existingRes = await db.execute({
+          sql: 'SELECT id, order_number, stripe_session_id FROM orders WHERE idempotency_key = ? LIMIT 1',
+          args: [clientIdemKey],
+        });
+        const existingOrder = existingRes.rows[0];
+        if (existingOrder?.stripe_session_id) {
+          const existingSession = await stripe.checkout.sessions.retrieve(
+            String(existingOrder.stripe_session_id)
+          );
+          if (existingSession.url) {
+            return new Response(
+              JSON.stringify({
+                ok: true,
+                mode: 'stripe',
+                orderId: Number(existingOrder.id),
+                orderNumber: String(existingOrder.order_number),
+                checkoutUrl: existingSession.url,
+                sessionId: existingSession.id,
+              }),
+              { status: 200, headers: { 'Content-Type': 'application/json' } }
+            );
+          }
         }
       }
 
-      const stripeResp = await fetch('https://api.stripe.com/v1/checkout/sessions', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${stripeKey}`,
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: params.toString(),
+      const orderNumber = generateOrderNumber();
+      const idempotencyKey = clientIdemKey || `checkout_${orderNumber}`;
+
+      // 1. Record durable pending order + line items BEFORE calling Stripe
+      const orderRes = await db.execute({
+        sql: `INSERT INTO orders (
+          order_number, user_id, customer_email, customer_name, shipping_address,
+          fulfillment_method, pickup_note, order_type, payment_mode, status,
+          idempotency_key, subtotal_cents, shipping_cents, total_cents
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'stripe', 'pending', ?, ?, ?, ?)`,
+        args: [
+          orderNumber,
+          user?.id ?? null,
+          customerEmail,
+          resolvedCustomerName,
+          shippingAddress,
+          fulfillmentMethod,
+          pickupNote,
+          orderType,
+          idempotencyKey,
+          subtotalCents,
+          shippingCents,
+          totalCents,
+        ],
       });
 
-      const stripeData = await stripeResp.json();
-      if (!stripeResp.ok || !stripeData.url) {
+      const orderId = Number(orderRes.lastInsertRowid);
+      await db.batch(
+        validatedItems.map((line) => ({
+          sql: `INSERT INTO order_items (
+            order_id, product_slug, product_name, bag_size, grind_type, purchase_type,
+            frequency, quantity, unit_price_cents, line_total_cents
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: [
+            orderId,
+            line.product.slug,
+            line.product.name,
+            line.bagSize,
+            line.grindType,
+            line.purchaseType,
+            line.frequency,
+            line.quantity,
+            line.unitPriceCents,
+            line.lineTotalCents,
+          ],
+        })),
+        'write'
+      );
+
+      try {
+        const stripeCustomerId = user
+          ? await getOrCreateStripeCustomer({ stripe, db, user })
+          : null;
+
+        const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [];
+
+        for (const line of validatedItems) {
+          if (line.purchaseType === 'subscription') {
+            const catalogPriceId = await findCatalogSubscriptionPriceId(
+              stripe,
+              line.product.slug,
+              line.bagSize,
+              line.frequency
+            );
+            if (catalogPriceId) {
+              lineItems.push({
+                price: catalogPriceId,
+                quantity: line.quantity,
+              });
+              continue;
+            }
+
+            const interval: 'week' | 'month' =
+              line.frequency === 'weekly' || line.frequency === 'biweekly' ? 'week' : 'month';
+            const intervalCount = line.frequency === 'biweekly' ? 2 : 1;
+
+            lineItems.push({
+              quantity: line.quantity,
+              price_data: {
+                currency: 'cad',
+                unit_amount: line.unitPriceCents,
+                tax_behavior: 'exclusive',
+                recurring: {
+                  interval,
+                  interval_count: intervalCount,
+                },
+                product_data: {
+                  name: `${line.product.name} (${line.bagSize}, ${line.grindType})`,
+                  metadata: {
+                    slug: line.product.slug,
+                    bag_size: line.bagSize,
+                    grind_type: line.grindType,
+                  },
+                },
+              },
+            });
+          } else {
+            lineItems.push({
+              quantity: line.quantity,
+              price_data: {
+                currency: 'cad',
+                unit_amount: line.unitPriceCents,
+                tax_behavior: 'exclusive',
+                product_data: {
+                  name: `${line.product.name} (${line.bagSize}, ${line.grindType})`,
+                  metadata: {
+                    slug: line.product.slug,
+                    bag_size: line.bagSize,
+                    grind_type: line.grindType,
+                  },
+                },
+              },
+            });
+          }
+        }
+
+        const sessionParams: Stripe.Checkout.SessionCreateParams = {
+          mode: hasSub ? 'subscription' : 'payment',
+          line_items: lineItems,
+          client_reference_id: String(orderId),
+          allow_promotion_codes: true,
+          success_url: `${siteUrl}/account?checkout=stripe_success&order=${encodeURIComponent(orderNumber)}&session_id={CHECKOUT_SESSION_ID}`,
+          cancel_url: `${siteUrl}/shop?checkout=cancelled&order=${encodeURIComponent(orderNumber)}`,
+          metadata: {
+            order_id: String(orderId),
+            order_number: orderNumber,
+            user_id: user ? String(user.id) : '',
+            fulfillment_method: fulfillmentMethod,
+            pickup_note: pickupNote,
+          },
+        };
+
+        if (stripeCustomerId) {
+          sessionParams.customer = stripeCustomerId;
+          sessionParams.customer_update = { address: 'auto', name: 'auto' };
+        } else {
+          sessionParams.customer_email = customerEmail;
+          if (!hasSub) {
+            sessionParams.customer_creation = 'always';
+          }
+        }
+
+        if (isStripeAutomaticTaxEnabled()) {
+          sessionParams.automatic_tax = { enabled: true };
+        }
+
+        if (hasSub) {
+          sessionParams.subscription_data = {
+            metadata: {
+              order_id: String(orderId),
+              order_number: orderNumber,
+              user_id: user ? String(user.id) : '',
+              fulfillment_method: fulfillmentMethod,
+              pickup_note: pickupNote,
+            },
+          };
+
+          // In subscription mode, include shipping as a recurring line item when applicable
+          if (shippingCents > 0) {
+            const firstSub = validatedItems.find((l) => l.purchaseType === 'subscription');
+            const interval: 'week' | 'month' =
+              firstSub?.frequency === 'weekly' || firstSub?.frequency === 'biweekly' ? 'week' : 'month';
+            const intervalCount = firstSub?.frequency === 'biweekly' ? 2 : 1;
+            lineItems.push({
+              quantity: 1,
+              price_data: {
+                currency: 'cad',
+                unit_amount: shippingCents,
+                tax_behavior: 'exclusive',
+                recurring: {
+                  interval,
+                  interval_count: intervalCount,
+                },
+                product_data: {
+                  name: 'Canadian Standard Shipping (Free over $100)',
+                },
+              },
+            });
+          }
+        } else if (shippingCents > 0) {
+          sessionParams.shipping_options = [
+            {
+              shipping_rate_data: {
+                type: 'fixed_amount',
+                fixed_amount: {
+                  amount: shippingCents,
+                  currency: 'cad',
+                },
+                display_name: 'Canadian Standard Shipping (Free over $100)',
+              },
+            },
+          ];
+        } else if (fulfillmentMethod === 'pickup') {
+          sessionParams.shipping_options = [
+            {
+              shipping_rate_data: {
+                type: 'fixed_amount',
+                fixed_amount: {
+                  amount: 0,
+                  currency: 'cad',
+                },
+                display_name: 'Local Etobicoke Pickup (Free)',
+              },
+            },
+          ];
+        }
+
+        const session = await stripe.checkout.sessions.create(sessionParams, {
+          idempotencyKey: `cs_${idempotencyKey}`,
+        });
+
+        if (!session.url) {
+          throw new Error('Stripe did not return a hosted checkout URL.');
+        }
+
+        // 2. Store Stripe Checkout Session ID immediately upon creation
+        await db.execute({
+          sql: 'UPDATE orders SET stripe_session_id = ? WHERE id = ?',
+          args: [session.id, orderId],
+        });
+
         return new Response(
           JSON.stringify({
-            error: stripeData?.error?.message || 'Stripe Checkout session failed.',
+            ok: true,
+            mode: 'stripe',
+            orderId,
+            orderNumber,
+            checkoutUrl: session.url,
+            sessionId: session.id,
           }),
-          { status: 502, headers: { 'Content-Type': 'application/json' } }
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
-      }
+      } catch (stripeErr) {
+        console.error('Stripe Checkout Session creation failed:', stripeErr);
+        // Clean up orphaned pending order if Stripe rejected the call before creating a session
+        await db
+          .batch(
+            [
+              { sql: 'DELETE FROM order_items WHERE order_id = ?', args: [orderId] },
+              { sql: 'DELETE FROM orders WHERE id = ? AND stripe_session_id IS NULL', args: [orderId] },
+            ],
+            'write'
+          )
+          .catch(() => {});
 
-      return new Response(
-        JSON.stringify({
-          ok: true,
-          mode: 'stripe',
-          checkoutUrl: stripeData.url,
-          sessionId: stripeData.id,
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      );
+        const message =
+          stripeErr instanceof Error ? stripeErr.message : 'Stripe Checkout session failed.';
+        return new Response(JSON.stringify({ error: message }), {
+          status: 502,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
     }
 
     // Interac e-Transfer or Demo / Direct Order — persists directly into Turso / SQLite
-    const db = await getDb();
     const orderNumber = generateOrderNumber();
     const paymentMode = paymentMethod === 'etransfer' ? 'etransfer' : 'demo';
     const orderStatus = paymentMethod === 'etransfer' ? 'awaiting_etransfer' : 'paid';
@@ -217,7 +437,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         orderNumber,
         user?.id ?? null,
         customerEmail,
-        customerName || customerEmail.split('@')[0],
+        resolvedCustomerName,
         shippingAddress,
         fulfillmentMethod,
         pickupNote,
@@ -281,7 +501,6 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       await db.batch(statements, 'write');
     }
 
-    const resolvedCustomerName = customerName || customerEmail.split('@')[0];
     const emailResult = await sendOrderConfirmationEmail({
       orderNumber,
       customerEmail,

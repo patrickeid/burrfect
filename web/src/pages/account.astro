@@ -4,12 +4,15 @@ import { formatCad, getDictionary } from '@/i18n';
 import { getSessionUser } from '@/lib/auth';
 import { isAdminUser } from '@/lib/admin';
 import { getDb, getInteracEmail, type OrderItemRow, type OrderRow, type SubscriptionRow } from '@/lib/db';
+import { isStripeConfigured } from '@/lib/stripe';
 
 const t = getDictionary();
 const user = await getSessionUser(Astro.cookies);
 const showAdminLink = isAdminUser(user);
+const stripeEnabled = isStripeConfigured();
 const interacEmail = getInteracEmail();
 const recentOrderParam = Astro.url.searchParams.get('order');
+const checkoutStatusParam = Astro.url.searchParams.get('checkout');
 
 const ORDER_STATUS_META: Record<string, { label: string; badgeClass: string }> = {
   awaiting_etransfer: { label: 'Awaiting e-Transfer', badgeClass: 'badge-amber' },
@@ -59,6 +62,9 @@ if (user) {
     unit_price_cents: Number(r.unit_price_cents),
     status: String(r.status),
     next_roast_date: String(r.next_roast_date),
+    stripe_subscription_id: r.stripe_subscription_id ? String(r.stripe_subscription_id) : null,
+    stripe_customer_id: r.stripe_customer_id ? String(r.stripe_customer_id) : null,
+    cancel_at_period_end: Number(r.cancel_at_period_end ?? 0),
     created_at: String(r.created_at),
     updated_at: String(r.updated_at),
   }));
@@ -106,9 +112,14 @@ if (user) {
         unit_price_cents: Number(it.unit_price_cents),
         line_total_cents: Number(it.line_total_cents),
       }));
-      cumulativeSpendCents += ord.total_cents;
-      for (const item of items) {
-        totalBagsCount += item.quantity;
+      const stLower = ord.status.toLowerCase();
+      const isPaidOrConfirmed =
+        stLower !== 'cancelled' && !(ord.payment_mode === 'stripe' && stLower === 'pending');
+      if (isPaidOrConfirmed) {
+        cumulativeSpendCents += ord.total_cents;
+        for (const item of items) {
+          totalBagsCount += item.quantity;
+        }
       }
       return { ...ord, items };
     })
@@ -202,10 +213,18 @@ if (user) {
         </div>
       ) : (
         <div class="dashboard-wrap">
-          {recentOrderParam && (
+          {(recentOrderParam || checkoutStatusParam === 'stripe_success') && (
             <div class="alert alert-success" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
               <span>
-                Order <strong>{recentOrderParam}</strong> confirmed and saved to your BurrFect account! Your subscriptions and cumulative spending have been updated below.
+                {checkoutStatusParam === 'stripe_success' ? (
+                  <>
+                    Payment completed via Stripe{recentOrderParam ? <> for order <strong>{recentOrderParam}</strong></> : ''}! Your order confirmation and any active subscriptions appear below.
+                  </>
+                ) : (
+                  <>
+                    Order <strong>{recentOrderParam}</strong> confirmed and saved to your BurrFect account! Your subscriptions and cumulative spending have been updated below.
+                  </>
+                )}
               </span>
               <a href="/shop" class="btn btn-sm btn-outline">Keep Browsing</a>
             </div>
@@ -242,7 +261,14 @@ if (user) {
                 <span class="eyebrow">Recurring Deliveries</span>
                 <h2>{t.account.subsSectionTitle}</h2>
               </div>
-              <a href="/subscribe" class="btn btn-primary btn-sm">+ Add 340g Subscription</a>
+              <div class="dash-head-actions">
+                {stripeEnabled && (
+                  <button type="button" id="open-billing-portal-btn" class="btn btn-outline btn-sm js-open-portal">
+                    Manage Billing &amp; Cards &rarr;
+                  </button>
+                )}
+                <a href="/subscribe" class="btn btn-primary btn-sm">+ Add 340g Subscription</a>
+              </div>
             </div>
 
             <div id="sub-action-feedback"></div>
@@ -268,6 +294,10 @@ if (user) {
                           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
                             <span class={`badge ${statusClass}`}>{sub.status.toUpperCase()}</span>
                             <span class="badge badge-teal">{FREQ_LABELS[sub.frequency] ?? sub.frequency} · {sub.bag_size}</span>
+                            {sub.stripe_subscription_id && <span class="badge badge-dark">Stripe Billing</span>}
+                            {Boolean(sub.cancel_at_period_end) && sub.status === 'active' && (
+                              <span class="badge badge-amber">Cancels at period end</span>
+                            )}
                           </div>
                           <h3>{sub.product_name}</h3>
                         </div>
@@ -284,36 +314,48 @@ if (user) {
                       </div>
 
                       {sub.status !== 'cancelled' && (
-                        <div class="sub-card-actions">
-                          {sub.status === 'active' ? (
+                        sub.stripe_subscription_id && stripeEnabled ? (
+                          <div class="sub-card-actions">
+                            <button
+                              type="button"
+                              class="btn btn-outline btn-sm js-open-portal"
+                              style="width:100%;"
+                            >
+                              Manage Plan, Quantity or Card in Stripe Portal &rarr;
+                            </button>
+                          </div>
+                        ) : (
+                          <div class="sub-card-actions">
+                            {sub.status === 'active' ? (
+                              <button
+                                type="button"
+                                class="btn btn-outline btn-sm js-sub-action"
+                                data-id={sub.id}
+                                data-status="paused"
+                              >
+                                {t.account.subActions.pause}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                class="btn btn-teal btn-sm js-sub-action"
+                                data-id={sub.id}
+                                data-status="active"
+                              >
+                                {t.account.subActions.resume}
+                              </button>
+                            )}
                             <button
                               type="button"
                               class="btn btn-outline btn-sm js-sub-action"
+                              style="color:var(--status-danger);"
                               data-id={sub.id}
-                              data-status="paused"
+                              data-status="cancelled"
                             >
-                              {t.account.subActions.pause}
+                              {t.account.subActions.cancel}
                             </button>
-                          ) : (
-                            <button
-                              type="button"
-                              class="btn btn-teal btn-sm js-sub-action"
-                              data-id={sub.id}
-                              data-status="active"
-                            >
-                              {t.account.subActions.resume}
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            class="btn btn-outline btn-sm js-sub-action"
-                            style="color:var(--status-danger);"
-                            data-id={sub.id}
-                            data-status="cancelled"
-                          >
-                            {t.account.subActions.cancel}
-                          </button>
-                        </div>
+                          </div>
+                        )
                       )}
                     </article>
                   );
@@ -510,6 +552,43 @@ if (user) {
       signoutBtn.textContent = 'Sign Out';
     });
 
+    // Clear local cart upon returning from successful Stripe Checkout
+    if (new URLSearchParams(window.location.search).get('checkout') === 'stripe_success') {
+      window.BurrFectCart?.saveCart([]);
+    }
+
+    // Open Stripe Billing Customer Portal
+    document.querySelectorAll('.js-open-portal').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const fb = document.getElementById('sub-action-feedback');
+        const originalText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Opening Stripe Portal...';
+        if (fb) fb.innerHTML = '';
+
+        try {
+          const resp = await fetch('/api/stripe/portal', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}',
+          });
+          const data = await resp.json();
+          if (resp.ok && data.url) {
+            window.location.href = data.url;
+            return;
+          }
+          if (fb) {
+            fb.innerHTML = `<div class="alert alert-error">${data.error || 'Could not open billing portal.'}</div>`;
+          }
+        } catch {
+          if (fb) fb.innerHTML = '<div class="alert alert-error">Network error opening Stripe Billing Portal.</div>';
+        } finally {
+          btn.disabled = false;
+          btn.textContent = originalText;
+        }
+      });
+    });
+
     // Subscription Status Actions (Pause / Resume / Cancel)
     document.querySelectorAll('.js-sub-action').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -677,6 +756,13 @@ if (user) {
   .dash-section-head h2 {
     font-size: clamp(1.6rem, 2.5vw, 2.1rem);
     margin: 0;
+  }
+
+  .dash-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
   }
 
   .sub-card {
@@ -887,8 +973,14 @@ if (user) {
       gap: 12px;
     }
 
-    .dash-section-head .btn {
+    .dash-section-head .btn,
+    .dash-head-actions {
       width: 100%;
+    }
+
+    .dash-head-actions {
+      flex-direction: column;
+      align-items: stretch;
     }
 
     .sub-card {
