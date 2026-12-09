@@ -618,6 +618,15 @@ if (access.authorized) {
                                   <option value="delivered" selected={order.status === 'delivered'}>Delivered</option>
                                   <option value="cancelled" selected={order.status === 'cancelled'}>Cancelled</option>
                                 </select>
+                                <button
+                                  type="button"
+                                  class="btn-delete-subtle js-delete-order"
+                                  data-order-id={order.id}
+                                  data-order-number={order.order_number}
+                                  aria-label={`Delete order ${order.order_number}`}
+                                >
+                                  Delete Order
+                                </button>
                               </div>
                             </div>
                           </td>
@@ -937,6 +946,49 @@ if (access.authorized) {
         const row = select.closest('tr');
         if (orderId && row) {
           updateOrderStatus(orderId, select.value, row);
+        }
+      });
+    });
+
+    // Delete order button (with confirmation)
+    document.querySelectorAll('.js-delete-order').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const orderId = btn.getAttribute('data-order-id');
+        const orderNumber = btn.getAttribute('data-order-number') || `#${orderId}`;
+        if (!orderId) return;
+
+        if (!window.confirm(`Permanently delete order ${orderNumber}?`)) {
+          return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = 'Deleting...';
+        if (feedbackEl) feedbackEl.innerHTML = '';
+
+        try {
+          const resp = await fetch(`/api/admin/orders/${orderId}`, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}',
+          });
+          const data = await resp.json();
+          if (!resp.ok) {
+            if (feedbackEl) {
+              feedbackEl.innerHTML = `<div class="alert alert-error">${data.error || 'Could not delete order.'}</div>`;
+            }
+            btn.disabled = false;
+            btn.textContent = 'Delete Order';
+            return;
+          }
+
+          window.BurrFectCart?.showToast(`Deleted order ${data.orderNumber}`);
+          window.location.reload();
+        } catch {
+          if (feedbackEl) {
+            feedbackEl.innerHTML = '<div class="alert alert-error">Network error while deleting order.</div>';
+          }
+          btn.disabled = false;
+          btn.textContent = 'Delete Order';
         }
       });
     });
@@ -1365,6 +1417,30 @@ if (access.authorized) {
     padding: 8px 10px;
     font-size: 16px;
     width: 100%;
+  }
+
+  .btn-delete-subtle {
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid #ead2d2;
+    background: transparent;
+    color: var(--status-danger);
+    font-family: var(--font-sans);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .btn-delete-subtle:hover:not(:disabled) {
+    background: var(--status-danger-bg);
+    border-color: var(--status-danger);
+  }
+
+  .btn-delete-subtle:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
   }
 
   .inquiry-msg {
