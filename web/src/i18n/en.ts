@@ -254,7 +254,7 @@ export const en = {
     subsSectionTitle: 'Active Monthly 340g Subscriptions',
     subsEmpty: 'You have no subscriptions yet. Start a 340g plan to save 10% (plus free shipping on orders over $100).',
     ordersSectionTitle: 'Past Order History',
-    ordersEmpty: 'No orders placed yet. Browse our signature roasts to place a test order.',
+    ordersEmpty: 'No orders placed yet. Browse our signature roasts to place your first order.',
     subActions: {
       pause: 'Pause',
       resume: 'Resume',
@@ -286,7 +286,7 @@ export const en = {
     total: 'Total (CAD)',
     checkoutCta: 'Place Order',
     checkoutDemoNote:
-      'Stripe-ready checkout: runs in instant demo order mode until STRIPE_SECRET_KEY is configured, saving orders & subscriptions directly to your SQLite account dashboard.',
+      'Small-batch roasted to order in Canada · Secure checkout via Stripe or Interac e-Transfer.',
     remove: 'Remove',
     guestEmailLabel: 'Email for Order Receipt',
     guestNameLabel: 'Full Name',
