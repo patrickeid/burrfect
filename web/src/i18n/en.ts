@@ -240,10 +240,6 @@ export const en = {
       'Sign in or create an account to manage active monthly 340g subscriptions, review past orders, and track your cumulative coffee spending.',
     signInTab: 'Sign In',
     registerTab: 'Create Account',
-    demoBannerTitle: 'Try the Pre-Seeded Demo Account',
-    demoBannerBody:
-      'Explore active monthly 340g subscriptions, past order history, and cumulative spending immediately with our demo member account.',
-    demoFillBtn: 'Fill Demo Credentials',
     signOutBtn: 'Sign Out',
     stats: {
       cumulativeSpend: 'Cumulative Spending',
@@ -433,7 +429,7 @@ export const en = {
       description:
         'Reserved slot for our next rotating limited-edition micro-lot release. Join the waitlist below to get first access when the next fresh harvest hits the roaster.',
       roasterNote:
-        'Seasonal placeholder slot — swap in your next green lot directly in src/i18n/en.ts when ready to release.',
+        'Each seasonal micro-lot is cupped and released in strictly limited small batches as fresh green harvests arrive. Join the waitlist below to hear first when it drops.',
       brewRecommendation: 'Best brewed on V60, Chemex, or crisp iced pour-over.',
       accentColor: '#8C3B4A',
       bagCode: 'SL-S1',

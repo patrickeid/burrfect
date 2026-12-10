@@ -135,8 +135,18 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     const resolvedCustomerName = customerName || customerEmail.split('@')[0];
     const db = await getDb();
 
+    // Require Stripe for card checkout in production so unconfigured keys never create fake paid orders
+    if (paymentMethod === 'card' && !isStripeConfigured() && process.env.VERCEL) {
+      return new Response(
+        JSON.stringify({
+          error: 'Card checkout is temporarily unavailable. Please select Interac e-Transfer to place your order.',
+        }),
+        { status: 503, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
     // Stripe Checkout Session branch (official SDK + durable pending order + idempotency key)
-    if (paymentMethod === 'card' && isStripeConfigured() && !body.forceDemo) {
+    if (paymentMethod === 'card' && isStripeConfigured()) {
       const stripe = getStripeClient();
       const siteUrl = getSiteOrigin(request.url);
       const clientIdemKey = String(body.idempotencyKey ?? '').trim().slice(0, 120);

@@ -28,15 +28,9 @@ export const GET: APIRoute = async ({ url }) => {
     });
   }
 
-  // Allow local non-Vercel test server override for automated E2E verification
-  const endpointBase =
-    !process.env.VERCEL && process.env.GEOAPIFY_TEST_ENDPOINT
-      ? process.env.GEOAPIFY_TEST_ENDPOINT.trim()
-      : GEOAPIFY_AUTOCOMPLETE_URL;
-
   try {
     const upstreamUrl =
-      `${endpointBase}?text=${encodeURIComponent(query)}` +
+      `${GEOAPIFY_AUTOCOMPLETE_URL}?text=${encodeURIComponent(query)}` +
       `&filter=countrycode:ca&format=json&limit=5&apiKey=${encodeURIComponent(apiKey)}`;
 
     const resp = await fetch(upstreamUrl, {
