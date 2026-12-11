@@ -1,12 +1,14 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { getDictionary, getProductBySlug } from '@/i18n';
+import { getDictionary, getLocaleFromCookies, getProductBySlug } from '@/i18n';
 
-const t = getDictionary();
+const locale = getLocaleFromCookies(Astro.cookies);
+const isFr = locale === 'fr';
+const t = getDictionary(locale);
 const guides = t.brewGuidesList;
 ---
 
-<BaseLayout title="Brew Guides" description={t.brewGuides.subtitle} activeNav="brew-guides">
+<BaseLayout title={isFr ? 'Guides d’infusion' : 'Brew Guides'} description={t.brewGuides.subtitle} activeNav="brew-guides">
   <section class="page-banner">
     <div class="container">
       <span class="eyebrow" style="color:#e5a574;">{t.brewGuides.eyebrow}</span>

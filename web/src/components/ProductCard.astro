@@ -1,28 +1,56 @@
 ---
 import CoffeeBagArt from './CoffeeBagArt.astro';
-import { formatCad, getDictionary, getSubscriptionPriceCents, type Product } from '@/i18n';
+import {
+  formatCad,
+  getDictionary,
+  getLocaleFromCookies,
+  getSubscriptionPriceCents,
+  type Product,
+} from '@/i18n';
 
 interface Props {
   product: Product;
 }
 
 const { product } = Astro.props;
-const t = getDictionary();
+const locale = getLocaleFromCookies(Astro.cookies);
+const t = getDictionary(locale);
 const subPrice = getSubscriptionPriceCents(product, '340g');
 const isActive = product.status === 'active';
 const isComingSoon = product.status === 'coming_soon';
 const isInquiry = product.status === 'inquiry';
+const isOutOfStock = product.stockStatus === 'out_of_stock';
+const stockClass =
+  product.stockStatus === 'in_stock'
+    ? 'stock-in'
+    : product.stockStatus === 'low_stock'
+      ? 'stock-low'
+      : 'stock-out';
+const stockLabel = t.shop.stockLabels[product.stockStatus];
 ---
 
-<article class="product-card" data-category={product.category} data-status={product.status}>
+<article
+  class="product-card"
+  data-category={product.category}
+  data-status={product.status}
+  data-stock={product.stockStatus}
+>
   <a href={`/shop/${product.slug}`} class="product-card-stage" aria-label={product.name}>
-    <span
-      class={`badge stage-badge ${
-        isComingSoon ? 'badge-amber' : isInquiry ? 'badge-dark' : 'badge-teal'
-      }`}
-    >
-      {isComingSoon ? t.shop.badges.comingSoon : isInquiry ? t.shop.badges.inquiry : product.badge}
-    </span>
+    <div class="stage-top-bar">
+      <span
+        class={`badge ${
+          isComingSoon ? 'badge-amber' : isInquiry ? 'badge-dark' : 'badge-teal'
+        }`}
+      >
+        {isComingSoon ? t.shop.badges.comingSoon : isInquiry ? t.shop.badges.inquiry : product.badge}
+      </span>
+      {!isInquiry && (
+        <span class={`stock-pill ${stockClass}`}>
+          <span class="stock-dot" aria-hidden="true" />
+          {stockLabel}
+        </span>
+      )}
+    </div>
     <CoffeeBagArt product={product} size="card" />
   </a>
 
@@ -35,7 +63,7 @@ const isInquiry = product.status === 'inquiry';
     </h3>
 
     {product.roastLevel > 0 && (
-      <div class="roast-meter" aria-label={`Roast level ${product.roastLevel} of 5`}>
+      <div class="roast-meter" aria-label={`${product.roastLabel} (${product.roastLevel}/5)`}>
         <span>{product.roastLabel}</span>
         {[1, 2, 3, 4, 5].map((dot) => (
           <span class={`roast-dot ${dot <= product.roastLevel ? 'filled' : ''}`} />
@@ -50,11 +78,18 @@ const isInquiry = product.status === 'inquiry';
     </div>
 
     <div class="product-card-footer">
-      {isActive ? (
+      {isActive && !isOutOfStock ? (
         <>
           <div class="price-row">
-            <span class="price-main">{formatCad(product.priceCents)} <small style="font-size:0.78rem;font-family:var(--font-sans);font-weight:500;color:var(--ink-muted);">/ 340g</small></span>
-            <span class="price-sub">{formatCad(subPrice)}/mo sub</span>
+            <span class="price-main">
+              {formatCad(product.priceCents, locale)}{' '}
+              <small style="font-size:0.78rem;font-family:var(--font-sans);font-weight:500;color:var(--ink-muted);">
+                / 340g
+              </small>
+            </span>
+            <span class="price-sub">
+              {formatCad(subPrice, locale)}{locale === 'fr' ? '/mois' : '/mo sub'}
+            </span>
           </div>
           <div class="product-card-actions">
             <button
@@ -72,13 +107,42 @@ const isInquiry = product.status === 'inquiry';
             </a>
           </div>
         </>
+      ) : isActive && isOutOfStock ? (
+        <>
+          <div class="price-row">
+            <span class="price-main" style="color:var(--ink-secondary);">
+              {formatCad(product.priceCents, locale)}{' '}
+              <small style="font-size:0.78rem;font-family:var(--font-sans);font-weight:500;">/ 340g</small>
+            </span>
+            <span class="stock-pill stock-out">
+              <span class="stock-dot" aria-hidden="true" />
+              {stockLabel}
+            </span>
+          </div>
+          <div class="product-card-actions">
+            <button type="button" class="btn btn-outline btn-sm" disabled>
+              {t.shop.actions.soldOut}
+            </button>
+            <a href={`/shop/${product.slug}`} class="btn btn-dark btn-sm">
+              {t.shop.actions.joinWaitlist}
+            </a>
+          </div>
+        </>
       ) : isComingSoon ? (
         <>
           <div class="price-row">
             {product.priceCents > 0 ? (
-              <span class="price-main" style="color:var(--ink-secondary);">{formatCad(product.priceCents)} <small style="font-size:0.78rem;font-family:var(--font-sans);font-weight:500;">/ 340g</small></span>
+              <span class="price-main" style="color:var(--ink-secondary);">
+                {formatCad(product.priceCents, locale)}{' '}
+                <small style="font-size:0.78rem;font-family:var(--font-sans);font-weight:500;">/ 340g</small>
+              </span>
             ) : (
-              <span class="price-main" style="font-size:1.08rem;color:var(--ink-secondary);">Market Price <small style="font-size:0.74rem;font-family:var(--font-sans);font-weight:500;color:var(--ink-muted);">· varies by lot</small></span>
+              <span class="price-main" style="font-size:1.08rem;color:var(--ink-secondary);">
+                {locale === 'fr' ? 'Prix du marché' : 'Market Price'}{' '}
+                <small style="font-size:0.74rem;font-family:var(--font-sans);font-weight:500;color:var(--ink-muted);">
+                  {locale === 'fr' ? '· selon le lot' : '· varies by lot'}
+                </small>
+              </span>
             )}
             <span class="badge badge-amber">{t.shop.badges.comingSoon}</span>
           </div>
@@ -89,8 +153,12 @@ const isInquiry = product.status === 'inquiry';
       ) : (
         <>
           <div class="price-row">
-            <span class="price-main" style="font-size:1.1rem;">Custom Spec</span>
-            <span class="price-sub" style="color:var(--ink-secondary);">Home &amp; Cafe</span>
+            <span class="price-main" style="font-size:1.1rem;">
+              {locale === 'fr' ? 'Sur mesure' : 'Custom Spec'}
+            </span>
+            <span class="price-sub" style="color:var(--ink-secondary);">
+              {locale === 'fr' ? 'Maison & Café' : 'Home & Cafe'}
+            </span>
           </div>
           <a href={`/shop/${product.slug}`} class="btn btn-dark btn-sm" style="width:100%;">
             {t.shop.actions.inquireGear}

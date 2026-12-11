@@ -1,12 +1,13 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { formatCad, getDictionary } from '@/i18n';
+import { formatCad, getDictionary, getLocaleFromCookies } from '@/i18n';
 import { getSessionUser } from '@/lib/auth';
 import { isAdminUser } from '@/lib/admin';
 import { getDb, getInteracEmail, type OrderItemRow, type OrderRow, type SubscriptionRow } from '@/lib/db';
 import { isStripeConfigured } from '@/lib/stripe';
 
-const t = getDictionary();
+const locale = getLocaleFromCookies(Astro.cookies);
+const t = getDictionary(locale);
 const user = await getSessionUser(Astro.cookies);
 const showAdminLink = isAdminUser(user);
 const stripeEnabled = isStripeConfigured();

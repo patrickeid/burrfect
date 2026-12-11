@@ -1,15 +1,23 @@
+import { getProductStockStatus, type StockStatus } from './stock';
+
+export type { StockStatus };
+
 export interface Product {
   slug: string;
   name: string;
   subtitle: string;
   category: 'espresso' | 'filter' | 'decaf' | 'seasonal' | 'gear';
   status: 'active' | 'coming_soon' | 'inquiry';
+  stockStatus: StockStatus;
   badge: string;
   origin: string;
   region: string;
+  producer?: string;
   process: string;
   elevation: string;
   varietal: string;
+  certifications?: string;
+  harvest?: string;
   roastLevel: number; // 1 (Light) to 5 (Dark), 0 for gear
   roastLabel: string;
   bagWeight: string;
@@ -46,6 +54,22 @@ export interface FaqItem {
   answer: string;
 }
 
+export interface CoffeeBundle {
+  slug: string;
+  name: string;
+  subtitle: string;
+  badge: string;
+  bagCount: number;
+  bagWeight: string;
+  priceCents: number;
+  regularPriceCents: number;
+  freeShippingQualified: boolean;
+  includedSlugs: string[];
+  includedNames: string[];
+  description: string;
+  accentColor: string;
+}
+
 export const en = {
   locale: 'en-CA',
   currency: 'CAD',
@@ -70,6 +94,9 @@ export const en = {
     wholesale: 'Wholesale & Cafes',
   },
   hero: {
+    announcementPrefix: 'FREE ETOBICOKE PICKUP ($0)',
+    announcementMid: 'Free Canadian Shipping over $100 · Save',
+    announcementSuffix: 'on Monthly 340g Subscriptions',
     eyebrow: 'SMALL-BATCH SINGLE ORIGIN ROASTED IN CANADA | BURRFECT.CA',
     title: 'From Farmers to Your Cup, Precision in Every Roast.',
     subtitle:
@@ -86,8 +113,8 @@ export const en = {
     featuredEyebrow: 'Roasted to Order · 340g Bags',
     featuredTitle: 'Current Single-Origin Roasts',
     featuredSubtitle:
-      'Four traceable single-origin green coffee lots currently in the roastery — roasted fresh to order in small batches.',
-    viewAllShop: 'View Full Catalog',
+      'Ten traceable single-origin green coffee lots currently in the roastery — roasted fresh to order in small batches.',
+    viewAllShop: 'View All 10 Roasts',
     subBannerEyebrow: 'Monthly 340g Coffee Club',
     subBannerTitle: 'Never Run Low on Peak-Freshness Beans.',
     subBannerBody:
@@ -154,9 +181,29 @@ export const en = {
       inquiry: 'Equipment Inquiry',
       saveSub: 'Save 10% Monthly',
     },
+    stockLabels: {
+      in_stock: 'In Stock',
+      low_stock: 'Stock Running Low',
+      out_of_stock: 'Sold Out',
+    },
+    bundlesSection: {
+      eyebrow: 'Save More · Unlock Free Shipping',
+      title: 'Curated Tasting Bundles',
+      subtitle:
+        'Explore multiple single-origin harvests in one order — 340g per bag, whole bean or freshly ground to order. Our 5-Bag Discovery Box automatically unlocks $0.00 Free Canadian Shipping.',
+      addBundleCta: 'Add Bundle to Bag',
+      freeShippingBadge: 'Unlocks Free Canadian Shipping',
+      includedLabel: 'Included 340g Roasts',
+      grindLabel: 'Grind for All Bags',
+      savePrefix: 'Save',
+      regPrefix: 'Reg.',
+      viewBundlesCta: 'Explore Tasting Bundles',
+    },
     actions: {
       viewDetails: 'Select Grind & Buy',
       quickAdd: 'Add 340g Bag',
+      soldOut: 'Sold Out',
+      joinWaitlist: 'Join Waitlist',
       notifyMe: 'Notify When Harvest Drops',
       inquireGear: 'Request Equipment Catalog',
       addToBag: 'Add to Bag',
@@ -301,6 +348,7 @@ export const en = {
       subtitle: 'Washed Single Origin · Smooth chocolate, caramel & balanced body',
       category: 'espresso',
       status: 'active',
+      stockStatus: getProductStockStatus('honduras-el-izote'),
       badge: 'Espresso & Drip · Medium',
       origin: 'Honduras',
       region: 'El Izote, Lempira',
@@ -329,9 +377,11 @@ export const en = {
       subtitle: 'Grade 1 Natural · Jammy berry sweetness & cocoa finish',
       category: 'filter',
       status: 'active',
-      badge: 'Filter · Light-Medium',
+      stockStatus: getProductStockStatus('ethiopia-yirgacheffe-aricha'),
+      badge: 'Filter · Natural · Light-Med',
       origin: 'Ethiopia',
       region: 'Yirgacheffe, Aricha',
+      producer: 'Aricha Wubanchi Washing Station',
       process: 'Natural',
       elevation: '2,223 m',
       varietal: '74110 & 74112',
@@ -354,15 +404,19 @@ export const en = {
     {
       slug: 'mexico-chiapas-nantic',
       name: 'Mexico — Chiapas Nantic RFA',
-      subtitle: 'Women Producers · Rainforest Alliance · Clean fruit & brown sugar',
+      subtitle: '385 Indigenous Women Producers · Rainforest Alliance · Clean fruit & brown sugar',
       category: 'espresso',
       status: 'active',
+      stockStatus: getProductStockStatus('mexico-chiapas-nantic'),
       badge: 'Women Producers · RFA',
       origin: 'Mexico',
-      region: 'Chiapas Nantic (RFA)',
+      region: 'Sabanas, Chiapas',
+      producer: '385 Indigenous Women Producers (Sierra & La Frailesca)',
       process: 'Washed',
-      elevation: '1,200–1,800 m',
-      varietal: 'Typica, Bourbon & Caturra',
+      elevation: '1,200 m',
+      varietal: 'Typica, Bourbon, Caturra, Catuai, Sarchimor, Marsellesa',
+      certifications: 'Rainforest Alliance',
+      harvest: '2025/2026',
       roastLevel: 3,
       roastLabel: 'Medium Roast',
       bagWeight: '340g',
@@ -371,7 +425,7 @@ export const en = {
       subscriptionDiscountPct: 10,
       tastingNotes: ['Dried Fruit', 'Pomegranate', 'Brown Sugar'],
       description:
-        'Sourced from a collective of women-led smallholder producers in Chiapas ("Nantic" means "our mother" in Mayan Tzeltal) and Rainforest Alliance certified. Washed for crisp clarity with notes of dried fruit, bright pomegranate, and comforting brown sugar sweetness.',
+        'Brings together 385 Indigenous women producers across the Sierra and La Frailesca regions of Chiapas. "Nantic" means "our mother" in Mayan Tzeltal, honoring women as keepers of cultural knowledge and multi-generational coffee heritage. Rainforest Alliance certified and washed for crisp clarity with notes of dried fruit, bright pomegranate, and comforting brown sugar sweetness.',
       roasterNote:
         'A remarkably versatile crowd-pleaser — medium-roast profiling brings out brown sugar body while keeping vibrant citrus and pomegranate sparkle intact.',
       brewRecommendation: 'Equally balanced across French Press (1:15), drip, and milk-based espresso.',
@@ -385,12 +439,15 @@ export const en = {
       subtitle: 'Finca La Peña, Santa Bárbara · Silky honey, panela & vanilla',
       category: 'filter',
       status: 'active',
+      stockStatus: getProductStockStatus('honduras-la-familia-madrid'),
       badge: 'Filter · Light-Medium',
       origin: 'Honduras',
-      region: 'La Familia Madrid',
+      region: 'Santa Bárbara, Honduras',
+      producer: 'The Madrid Family — Finca La Peña',
       process: 'Washed',
       elevation: '1,600 m',
       varietal: 'Pacas & Parainema',
+      harvest: '2025/2026',
       roastLevel: 2,
       roastLabel: 'Light-Medium Roast',
       bagWeight: '340g',
@@ -399,7 +456,7 @@ export const en = {
       subscriptionDiscountPct: 10,
       tastingNotes: ['Honey', 'Panela', 'Vanilla'],
       description:
-        'Grown by the Madrid family at Finca La Peña on the slopes beneath Santa Bárbara National Park. This washed Pacas & Parainema lot delivers delicate wildflower honey sweetness, rich cane-sugar panela, and a creamy vanilla finish.',
+        'Grown by the Madrid family at Finca La Peña on the slopes of Santa Bárbara, Honduras. This washed Pacas & Parainema lot delivers delicate wildflower honey sweetness, rich cane-sugar panela, and a creamy vanilla finish.',
       roasterNote:
         'Gentle light-medium profile highlights the elegance of Parainema and Pacas without masking its sweet honey finish. Gorgeous in Chemex and AeroPress.',
       brewRecommendation: '1:16 ratio (30g to 480ml in Chemex) or 15g to 225ml in AeroPress.',
@@ -408,11 +465,198 @@ export const en = {
       image: '/images/Back_2.jpg',
     },
     {
+      slug: 'peru-cajamarca-fto',
+      name: 'Peru — Cajamarca FTO',
+      subtitle: 'Montegrande Co-op · Nutty cocoa, buttery body & soft caramel',
+      category: 'espresso',
+      status: 'active',
+      stockStatus: getProductStockStatus('peru-cajamarca-fto'),
+      badge: 'Espresso & Moka · Medium',
+      origin: 'Peru',
+      region: 'Cajamarca',
+      producer: 'Montegrande Agricultural Producers Association',
+      process: 'Washed',
+      elevation: '1,800 m',
+      varietal: 'Blend · Grade 1 · SHG (Strictly High Grown)',
+      certifications: 'Fairtrade, Organic',
+      roastLevel: 3,
+      roastLabel: 'Medium Roast',
+      bagWeight: '340g',
+      priceCents: 2200,
+      price1kgCents: 5800,
+      subscriptionDiscountPct: 10,
+      tastingNotes: ['Cocoa', 'Caramel', 'Butter'],
+      description:
+        'Sourced from Fairtrade and Organic certified smallholder farmers in the highland mountains of Cajamarca. Grown at 1,800 meters in rich soils and diverse microclimates, slow-maturing cherries develop bright clarity and a comforting, cocoa-rich cup while reinvesting directly into the Montegrande community.',
+      roasterNote:
+        'Nutty, cocoa-forward with a buttery mouthfeel, soft caramel sweetness, medium acidity, and a clean, smooth finish. Ideal for espresso and Moka pot.',
+      brewRecommendation: '18g in → 36g out in 27–30 seconds for espresso, or classic stovetop Moka pot.',
+      accentColor: '#7C4A2D',
+      bagCode: 'PE-05',
+      image: '/images/Back_1.jpeg',
+    },
+    {
+      slug: 'ethiopia-yirgacheffe-edido',
+      name: 'Ethiopia — Yirgacheffe Edido',
+      subtitle: 'Washed (Raised Beds) · Bright strawberry, peach & orange blossom',
+      category: 'filter',
+      status: 'active',
+      stockStatus: getProductStockStatus('ethiopia-yirgacheffe-edido'),
+      badge: 'Filter & Pour-Over · Light',
+      origin: 'Ethiopia',
+      region: 'Edido, Yirgacheffe',
+      producer: 'Ken Bon (Aisha & Danya)',
+      process: 'Washed (Raised Beds)',
+      elevation: '2,000 m',
+      varietal: 'Ethiopian Heirloom · Grade 2',
+      roastLevel: 1,
+      roastLabel: 'Light Roast',
+      bagWeight: '340g',
+      priceCents: 2200,
+      price1kgCents: 6000,
+      subscriptionDiscountPct: 10,
+      tastingNotes: ['Strawberry', 'Peach', 'Orange Blossom'],
+      description:
+        'Led by mother-daughter powerhouse Aisha and Danya at Ken Bon, partnering with smallholder farmers across 250+ hectares in Edido, Yirgacheffe. Dried on raised beds at 2,000 meters, the washed process locks in floral clarity so every layered fruit note shines.',
+      roasterNote:
+        'Bright notes of strawberry, peach, honeydew melon, guava, and orange blossom carried by a creamy body, bright citrus acidity, and a delicate, lingering finish. Best for V60 pour-over, filter, and AeroPress.',
+      brewRecommendation: '1:16 V60 pour-over (18g to 290ml at 94°C) or crisp inverted AeroPress.',
+      accentColor: '#1E7F74',
+      bagCode: 'ET-06',
+      image: '/images/Back_2.jpg',
+    },
+    {
+      slug: 'guatemala-huehuetenango-fto',
+      name: 'Guatemala — Huehuetenango FTO',
+      subtitle: 'Asobagri Co-op · Rich chocolate, dried fruit & barley sugar',
+      category: 'espresso',
+      status: 'active',
+      stockStatus: getProductStockStatus('guatemala-huehuetenango-fto'),
+      badge: 'Filter & Espresso · Medium',
+      origin: 'Guatemala',
+      region: 'Huehuetenango',
+      producer: 'Asobagri (Asociación Barillense de Agricultores)',
+      process: 'Washed',
+      elevation: '1,150–1,650 m',
+      varietal: 'Caturra, Catimor, Villalobos, Bourbon, Typica',
+      certifications: 'Fairtrade, Organic',
+      harvest: '2025/2026',
+      roastLevel: 3,
+      roastLabel: 'Medium Roast',
+      bagWeight: '340g',
+      priceCents: 2200,
+      price1kgCents: 5800,
+      subscriptionDiscountPct: 10,
+      tastingNotes: ['Chocolate', 'Dried Fruit', 'Barley Sugar'],
+      description:
+        'Grown in the non-volcanic mountains of Huehuetenango where warm Mexican air meets cool mountain currents from the Sierra de los Cuchumatanes. Founded in 1999, the Asobagri cooperative unites hundreds of families across 87 communities—many led by women and young producers—cultivating shade-grown lots in fertile clay-loam soils.',
+      roasterNote:
+        'Balanced medium development brings out deep chocolate, sweet dried fruit, and nostalgic barley sugar sweetness that performs effortlessly across both filter and espresso.',
+      brewRecommendation: '1:15.5 drip or pour-over, or 18g → 38g espresso at 93°C.',
+      accentColor: '#8B4F2F',
+      bagCode: 'GT-07',
+      image: '/images/Back_3.jpg',
+    },
+    {
+      slug: 'guatemala-antigua',
+      name: 'Guatemala — Antigua',
+      subtitle: 'Finca La Esperanza · SHB EP · Chocolate, golden honey & chamomile',
+      category: 'filter',
+      status: 'active',
+      stockStatus: getProductStockStatus('guatemala-antigua'),
+      badge: 'Filter & Espresso · Medium',
+      origin: 'Guatemala',
+      region: 'Antigua',
+      producer: 'Finca La Esperanza',
+      process: 'Washed',
+      elevation: '1,500–1,700 m',
+      varietal: 'Caturra, Bourbon, Pache, Typica · SHB EP',
+      harvest: '2025/2026',
+      roastLevel: 3,
+      roastLabel: 'Medium Roast',
+      bagWeight: '340g',
+      priceCents: 2200,
+      price1kgCents: 5800,
+      subscriptionDiscountPct: 10,
+      tastingNotes: ['Chocolate', 'Honey', 'Chamomile'],
+      description:
+        'Cultivated at Finca La Esperanza between 1,500 and 1,700 meters in Guatemala\'s volcanic Antigua valley. Slow-matured Strictly Hard Bean (SHB) cherries from classic Caturra, Bourbon, Pache, and Typica trees deliver crisp structure, silky honey sweetness, and a delicate floral finish.',
+      roasterNote:
+        'Rich chocolate and warm caramel sweetness balanced by floral chamomile and golden honey notes. Clean, structured, and sweet in both filter brewers and straight espresso.',
+      brewRecommendation: '1:16 Kalita Wave or Chemex at 93°C, or balanced 1:2 espresso.',
+      accentColor: '#A66332',
+      bagCode: 'GT-08',
+      image: '/images/Back_2.jpg',
+    },
+    {
+      slug: 'colombia-huila-supremo',
+      name: 'Colombia — Huila Supremo',
+      subtitle: 'Garzón & Timaná · Supremo SC 17/18 · Red berries, citrus & chocolate',
+      category: 'filter',
+      status: 'active',
+      stockStatus: getProductStockStatus('colombia-huila-supremo'),
+      badge: 'Filter & Espresso · Medium',
+      origin: 'Colombia',
+      region: 'Garzón & Timaná, Huila',
+      producer: 'A. Laumayer y Compañía',
+      process: 'Washed',
+      elevation: '1,500–1,800 m',
+      varietal: 'Castillo, Caturra · Supremo SC 17/18',
+      harvest: '2025/2026',
+      roastLevel: 3,
+      roastLabel: 'Medium Roast',
+      bagWeight: '340g',
+      priceCents: 2200,
+      price1kgCents: 5800,
+      subscriptionDiscountPct: 10,
+      tastingNotes: ['Red Berries', 'Citrus', 'Chocolate'],
+      description:
+        'Sourced from smallholder farms across the high-altitude municipalities of Garzón and Timaná in Huila, Colombia. Graded Supremo 17/18 for large, uniform bean size, this washed Castillo and Caturra lot roasts evenly for vibrant fruit clarity and chocolate depth.',
+      roasterNote:
+        'Bright citrus acidity and juicy red berry sweetness grounded by a smooth milk-to-dark chocolate finish. A classic Colombian crowd-pleaser for filter and espresso alike.',
+      brewRecommendation: '1:16 V60 or batch drip at 93°C, or syrupy 18g → 38g espresso.',
+      accentColor: '#8F3E3B',
+      bagCode: 'CO-09',
+      image: '/images/Back_1.jpeg',
+    },
+    {
+      slug: 'brazil-cerrado',
+      name: 'Brazil — Cerrado',
+      subtitle: 'Pulped Natural (Honey) · Topázio MG 1190 · Velvety chocolate & caramel',
+      category: 'espresso',
+      status: 'active',
+      stockStatus: getProductStockStatus('brazil-cerrado'),
+      badge: 'Espresso & Milk · Medium',
+      origin: 'Brazil',
+      region: 'Cerrado Mineiro',
+      producer: 'Smallholder Growers (Cerrado)',
+      process: 'Pulped Natural (Honey)',
+      elevation: '1,000 m',
+      varietal: 'Topázio MG 1190 · Super Fine Cup 17/18',
+      harvest: '2026/2027',
+      roastLevel: 3,
+      roastLabel: 'Medium Roast',
+      bagWeight: '340g',
+      priceCents: 2200,
+      price1kgCents: 5600,
+      subscriptionDiscountPct: 10,
+      tastingNotes: ['Milk Chocolate', 'Caramel', 'Toasted Nuts'],
+      description:
+        'A single-varietal Topázio lot harvested from smallholder farms across Brazil\'s Cerrado plateau. Processed using the pulped natural (semi-washed) method to retain natural fruit sugars, resulting in a velvety, chocolate-forward cup with dense crema.',
+      roasterNote:
+        'Velvety medium body with rich roasted nuts, creamy milk chocolate, and soft caramel sweetness—low acidity and ideal for espresso or flat whites.',
+      brewRecommendation: '18.5g in → 36g out in 27–30 seconds at 92°C; shines in cortados and flat whites.',
+      accentColor: '#6B4423',
+      bagCode: 'BR-10',
+      image: '/images/Back_3.jpg',
+    },
+    {
       slug: 'kenya-nyeri-seasonal',
       name: 'Next Seasonal Micro-Lot',
       subtitle: 'Upcoming Harvest Slot · Rotating limited micro-lot',
       category: 'seasonal',
       status: 'coming_soon',
+      stockStatus: getProductStockStatus('kenya-nyeri-seasonal'),
       badge: 'Seasonal / Coming Soon',
       origin: 'Kenya',
       region: 'Nyeri County (Next Lot)',
@@ -441,6 +685,7 @@ export const en = {
       subtitle: 'Machined Steel Burrs · Home & Commercial Equipment',
       category: 'gear',
       status: 'inquiry',
+      stockStatus: getProductStockStatus('flat-burr-grinder-gear'),
       badge: 'Gear & Equipment',
       origin: 'Equipment Program',
       region: 'Home & Commercial',
@@ -465,6 +710,68 @@ export const en = {
       secondaryImage: '/images/C0004M135.jpg',
     },
   ] as Product[],
+  bundles: [
+    {
+      slug: 'bundle-roasters-tasting-flight',
+      name: "3-Bag Roaster's Tasting Flight",
+      subtitle: 'Light Floral · Balanced Honey · Velvety Chocolate',
+      badge: '3 × 340g Flight',
+      bagCount: 3,
+      bagWeight: '3 × 340g (1.02 kg)',
+      priceCents: 6200,
+      regularPriceCents: 6600,
+      freeShippingQualified: false,
+      includedSlugs: ['ethiopia-yirgacheffe-edido', 'guatemala-antigua', 'brazil-cerrado'],
+      includedNames: ['Ethiopia — Yirgacheffe Edido', 'Guatemala — Antigua', 'Brazil — Cerrado'],
+      description:
+        'A guided tour across three distinct terroirs and roast profiles — from floral washed Ethiopian heirloom to volcanic Antigua honey and velvety Brazilian pulped natural.',
+      accentColor: '#1E7F74',
+    },
+    {
+      slug: 'bundle-espresso-milk-trio',
+      name: '3-Bag Espresso & Milk Trio',
+      subtitle: 'Rich Crema · Cocoa Depth · Caramel Sweetness',
+      badge: '3 × 340g Espresso Pack',
+      bagCount: 3,
+      bagWeight: '3 × 340g (1.02 kg)',
+      priceCents: 6200,
+      regularPriceCents: 6600,
+      freeShippingQualified: false,
+      includedSlugs: ['brazil-cerrado', 'peru-cajamarca-fto', 'honduras-el-izote'],
+      includedNames: ['Brazil — Cerrado', 'Peru — Cajamarca FTO', 'Honduras — El Izote'],
+      description:
+        'Dialed for home espresso bars, Moka pots, and flat whites. Three chocolate- and caramel-forward medium roasts built for syrupy extraction and zero bitterness.',
+      accentColor: '#9E532E',
+    },
+    {
+      slug: 'bundle-discovery-box-5',
+      name: '5-Bag Free-Shipping Discovery Box',
+      subtitle: 'Five Traceable Latin American Single Origins · Ships Free',
+      badge: 'Best Value · 5 × 340g',
+      bagCount: 5,
+      bagWeight: '5 × 340g (1.70 kg)',
+      priceCents: 10200,
+      regularPriceCents: 11000,
+      freeShippingQualified: true,
+      includedSlugs: [
+        'peru-cajamarca-fto',
+        'colombia-huila-supremo',
+        'honduras-el-izote',
+        'mexico-chiapas-nantic',
+        'guatemala-huehuetenango-fto',
+      ],
+      includedNames: [
+        'Peru — Cajamarca FTO',
+        'Colombia — Huila Supremo',
+        'Honduras — El Izote',
+        'Mexico — Chiapas Nantic RFA',
+        'Guatemala — Huehuetenango FTO',
+      ],
+      description:
+        'Stock the pantry or share with the office while saving $8.00 and automatically unlocking $0.00 Free Canadian Shipping across five standout single-origin roasts.',
+      accentColor: '#008B8B',
+    },
+  ] as CoffeeBundle[],
   brewGuidesList: [
     {
       id: 'espresso',

@@ -1,10 +1,20 @@
-import { en, type Dictionary, type Product } from './en';
+import type { AstroCookies } from 'astro';
+import { en, type CoffeeBundle, type Dictionary, type Product, type StockStatus } from './en';
+import { fr } from './fr';
 
-export type Locale = 'en';
+export type Locale = 'en' | 'fr';
+
+export const LOCALE_COOKIE = 'burrfect_lang';
 
 const dictionaries: Record<Locale, Dictionary> = {
   en,
+  fr,
 };
+
+export function getLocaleFromCookies(cookies?: AstroCookies): Locale {
+  const val = cookies?.get(LOCALE_COOKIE)?.value;
+  return val === 'fr' ? 'fr' : 'en';
+}
 
 export function getDictionary(locale: Locale = 'en'): Dictionary {
   return dictionaries[locale] ?? en;
@@ -18,6 +28,14 @@ export function getActiveRoasts(locale: Locale = 'en'): Product[] {
   return getDictionary(locale).products.filter((p) => p.status === 'active');
 }
 
+export function getBundles(locale: Locale = 'en'): CoffeeBundle[] {
+  return getDictionary(locale).bundles;
+}
+
+export function getBundleBySlug(slug: string, locale: Locale = 'en'): CoffeeBundle | undefined {
+  return getDictionary(locale).bundles.find((b) => b.slug === slug);
+}
+
 export const FREE_SHIPPING_THRESHOLD_CENTS = 10000; // Free shipping on orders exceeding $100.00 CAD
 export const STANDARD_SHIPPING_CENTS = 995; // $9.95 CAD flat-rate shipping on orders $100.00 and under
 
@@ -26,8 +44,8 @@ export function calculateShippingCents(subtotalCents: number): number {
   return subtotalCents > FREE_SHIPPING_THRESHOLD_CENTS ? 0 : STANDARD_SHIPPING_CENTS;
 }
 
-export function formatCad(cents: number): string {
-  return new Intl.NumberFormat('en-CA', {
+export function formatCad(cents: number, locale: Locale = 'en'): string {
+  return new Intl.NumberFormat(locale === 'fr' ? 'fr-CA' : 'en-CA', {
     style: 'currency',
     currency: 'CAD',
     minimumFractionDigits: 2,
@@ -40,5 +58,5 @@ export function getSubscriptionPriceCents(product: Product, bagSize: '340g' | '1
   return Math.round(base * (1 - product.subscriptionDiscountPct / 100));
 }
 
-export { en };
-export type { Dictionary, Product };
+export { en, fr };
+export type { CoffeeBundle, Dictionary, Product, StockStatus };

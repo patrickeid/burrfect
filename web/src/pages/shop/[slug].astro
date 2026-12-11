@@ -2,11 +2,19 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import CoffeeBagArt from '@/components/CoffeeBagArt.astro';
 import ProductCard from '@/components/ProductCard.astro';
-import { formatCad, getDictionary, getProductBySlug, getSubscriptionPriceCents } from '@/i18n';
+import {
+  formatCad,
+  getDictionary,
+  getLocaleFromCookies,
+  getProductBySlug,
+  getSubscriptionPriceCents,
+} from '@/i18n';
 
 const { slug } = Astro.params;
-const t = getDictionary();
-const product = slug ? getProductBySlug(slug) : undefined;
+const locale = getLocaleFromCookies(Astro.cookies);
+const isFr = locale === 'fr';
+const t = getDictionary(locale);
+const product = slug ? getProductBySlug(slug, locale) : undefined;
 
 if (!product) {
   return Astro.redirect('/shop');
@@ -15,6 +23,16 @@ if (!product) {
 const isActive = product.status === 'active';
 const isComingSoon = product.status === 'coming_soon';
 const isGear = product.status === 'inquiry';
+const isOutOfStock = product.stockStatus === 'out_of_stock';
+const canPurchase = isActive && !isOutOfStock;
+const showWaitlist = isComingSoon || (isActive && isOutOfStock);
+const stockLabel = t.shop.stockLabels[product.stockStatus];
+const stockClass =
+  product.stockStatus === 'in_stock'
+    ? 'stock-in'
+    : product.stockStatus === 'low_stock'
+      ? 'stock-low'
+      : 'stock-out';
 const sub340Cents = getSubscriptionPriceCents(product, '340g');
 const sub1kgCents = getSubscriptionPriceCents(product, '1kg');
 const related = t.products.filter((p) => p.slug !== product.slug && p.status === 'active').slice(0, 3);
@@ -29,14 +47,21 @@ const related = t.products.filter((p) => p.slug !== product.slug && p.status ===
         <!-- Left Visual Stage -->
         <div class="pdp-visual-col">
           <div class="pdp-stage">
-            <span
-              class={`badge ${
-                isComingSoon ? 'badge-amber' : isGear ? 'badge-dark' : 'badge-teal'
-              }`}
-              style="position:absolute;top:18px;left:18px;"
-            >
-              {isComingSoon ? t.shop.badges.comingSoon : isGear ? t.shop.badges.inquiry : product.badge}
-            </span>
+            <div class="stage-top-bar" style="padding:18px 18px 0;">
+              <span
+                class={`badge ${
+                  isComingSoon ? 'badge-amber' : isGear ? 'badge-dark' : 'badge-teal'
+                }`}
+              >
+                {isComingSoon ? t.shop.badges.comingSoon : isGear ? t.shop.badges.inquiry : product.badge}
+              </span>
+              {!isGear && (
+                <span class={`stock-pill ${stockClass}`}>
+                  <span class="stock-dot" aria-hidden="true"></span>
+                  {stockLabel}
+                </span>
+              )}
+            </div>
             <CoffeeBagArt product={product} size="detail" />
           </div>
 
@@ -70,7 +95,7 @@ const related = t.products.filter((p) => p.slug !== product.slug && p.status ===
 
           <p style="color:var(--ink-primary);line-height:1.7;margin-bottom:22px;">{product.description}</p>
 
-          {isActive && (
+          {canPurchase && (
             <div
               class="pdp-purchase-card"
               id="pdp-purchase-box"
@@ -83,10 +108,14 @@ const related = t.products.filter((p) => p.slug !== product.slug && p.status ===
             >
               <div class="pdp-price-header">
                 <div>
-                  <span id="pdp-live-price" class="pdp-price-big">{formatCad(sub340Cents)}</span>
-                  <span id="pdp-live-suffix" style="color:var(--ink-secondary);font-size:0.9rem;"> / 340g · Monthly</span>
+                  <span id="pdp-live-price" class="pdp-price-big">{formatCad(sub340Cents, locale)}</span>
+                  <span id="pdp-live-suffix" style="color:var(--ink-secondary);font-size:0.9rem;">
+                    {isFr ? ' / 340g · Mensuel' : ' / 340g · Monthly'}
+                  </span>
                 </div>
-                <span class="badge badge-teal">Free Shipping Over $100</span>
+                <span class="badge badge-teal">
+                  {isFr ? 'Livraison gratuite 100 $ +' : 'Free Shipping Over $100'}
+                </span>
               </div>
 
               <!-- Purchase Type Radio Cards -->
@@ -96,15 +125,15 @@ const related = t.products.filter((p) => p.slug !== product.slug && p.status ===
                   <label class="choice-card selected" data-purchase="subscription">
                     <input type="radio" name="purchaseType" value="subscription" checked />
                     <div>
-                      <strong>Subscribe &amp; Save 10%</strong>
-                      <span>Monthly 340g · Pause anytime</span>
+                      <strong>{isFr ? 'Abonnez-vous et économisez 10 %' : 'Subscribe & Save 10%'}</strong>
+                      <span>{isFr ? 'Mensuel 340g · Pause en tout temps' : 'Monthly 340g · Pause anytime'}</span>
                     </div>
                   </label>
                   <label class="choice-card" data-purchase="one_time">
                     <input type="radio" name="purchaseType" value="one_time" />
                     <div>
-                      <strong>One-Time Purchase</strong>
-                      <span>{formatCad(product.priceCents)} / 340g</span>
+                      <strong>{isFr ? 'Achat unique' : 'One-Time Purchase'}</strong>
+                      <span>{formatCad(product.priceCents, locale)} / 340g</span>
                     </div>
                   </label>
                 </div>
@@ -152,14 +181,38 @@ const related = t.products.filter((p) => p.slug !== product.slug && p.status ===
             </div>
           )}
 
-          {isComingSoon && (
-            <div class="pdp-purchase-card">
-              <span class="badge badge-amber" style="margin-bottom:10px;">{t.shop.badges.comingSoon}</span>
-              <h3 style="font-size:1.35rem;margin-bottom:8px;">Upcoming Seasonal Micro-Lot</h3>
+          {showWaitlist && (
+            <div class="pdp-purchase-card" id="waitlist">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+                <span class="badge badge-amber">
+                  {isComingSoon ? t.shop.badges.comingSoon : t.shop.stockLabels.out_of_stock}
+                </span>
+                <span class="stock-pill stock-out">
+                  <span class="stock-dot" aria-hidden="true"></span>
+                  {t.shop.stockLabels.out_of_stock}
+                </span>
+              </div>
+              <h3 style="font-size:1.35rem;margin-bottom:8px;">
+                {isComingSoon
+                  ? isFr
+                    ? 'Prochain micro-lot saisonnier'
+                    : 'Upcoming Seasonal Micro-Lot'
+                  : isFr
+                    ? 'Temporairement épuisé — Liste d’attente'
+                    : 'Currently Sold Out — Join the Next Roast Waitlist'}
+              </h3>
               <p style="font-size:0.92rem;color:var(--ink-secondary);margin-bottom:16px;">
-                {product.priceCents > 0
-                  ? `This harvest slot is reserved for our next seasonal release (${formatCad(product.priceCents)} / 340g). Leave your email for first-roast notification.`
-                  : 'This harvest slot is reserved for our next rotating seasonal micro-lot — retail pricing varies per release based on green bean cost. Leave your email for first-roast notification.'}
+                {isComingSoon
+                  ? product.priceCents > 0
+                    ? isFr
+                      ? `Ce créneau est réservé à notre prochaine sortie saisonnière (${formatCad(product.priceCents, locale)} / 340g). Laissez votre courriel pour être averti dès la première torréfaction.`
+                      : `This harvest slot is reserved for our next seasonal release (${formatCad(product.priceCents, locale)} / 340g). Leave your email for first-roast notification.`
+                    : isFr
+                      ? 'Ce créneau est réservé à notre prochain micro-lot saisonnier — le prix varie selon le coût des grains verts. Laissez votre courriel pour être averti en priorité.'
+                      : 'This harvest slot is reserved for our next rotating seasonal micro-lot — retail pricing varies per release based on green bean cost. Leave your email for first-roast notification.'
+                  : isFr
+                    ? 'Ce lot d’origine unique est momentanément épuisé. Laissez votre courriel ci-dessous pour recevoir une alerte dès la prochaine fournée.'
+                    : 'This single-origin lot is currently sold out. Leave your email below and we will notify you as soon as the next batch is roasted.'}
               </p>
               <form id="pdp-waitlist-form" style="display:flex;gap:10px;flex-wrap:wrap;">
                 <input
@@ -167,7 +220,7 @@ const related = t.products.filter((p) => p.slug !== product.slug && p.status ===
                   id="pdp-waitlist-email"
                   class="input"
                   style="flex:1;min-width:200px;"
-                  placeholder="you@example.com"
+                  placeholder={isFr ? 'vous@exemple.ca' : 'you@example.com'}
                   required
                 />
                 <button type="submit" class="btn btn-dark">{t.shop.actions.notifyMe}</button>
@@ -191,17 +244,26 @@ const related = t.products.filter((p) => p.slug !== product.slug && p.status ===
 
           <!-- Spec Sheet -->
           <div class="spec-grid">
-            <div><span>Process</span><strong>{product.process}</strong></div>
-            <div><span>Elevation</span><strong>{product.elevation}</strong></div>
-            <div><span>Varietal</span><strong>{product.varietal}</strong></div>
-            <div><span>Roast Profile</span><strong>{product.roastLabel}</strong></div>
+            {product.producer && (
+              <div><span>{isFr ? 'Producteur / Ferme' : 'Producer / Farm'}</span><strong>{product.producer}</strong></div>
+            )}
+            <div><span>{isFr ? 'Procédé' : 'Process'}</span><strong>{product.process}</strong></div>
+            <div><span>{isFr ? 'Altitude' : 'Elevation'}</span><strong>{product.elevation}</strong></div>
+            <div><span>{isFr ? 'Variété / Grade' : 'Varietal / Grade'}</span><strong>{product.varietal}</strong></div>
+            <div><span>{isFr ? 'Profil de torréfaction' : 'Roast Profile'}</span><strong>{product.roastLabel}</strong></div>
+            {product.certifications && (
+              <div><span>{isFr ? 'Certifications' : 'Certifications'}</span><strong>{product.certifications}</strong></div>
+            )}
+            {product.harvest && (
+              <div><span>{isFr ? 'Récolte' : 'Harvest'}</span><strong>{product.harvest}</strong></div>
+            )}
           </div>
 
           <div class="roaster-note-box">
-            <strong>Roaster's Note:</strong> {product.roasterNote}
+            <strong>{isFr ? 'Note du torréfacteur :' : "Roaster's Note:"}</strong> {product.roasterNote}
             <br />
             <span style="color:var(--accent-teal);font-weight:600;display:inline-block;margin-top:6px;">
-              Brew Tip: {product.brewRecommendation}
+              {isFr ? 'Conseil d’infusion :' : 'Brew Tip:'} {product.brewRecommendation}
             </span>
           </div>
         </div>

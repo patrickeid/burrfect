@@ -1,6 +1,6 @@
 ---
 import '@/styles/global.css';
-import { getDictionary } from '@/i18n';
+import { getDictionary, getLocaleFromCookies } from '@/i18n';
 import { getSessionUser } from '@/lib/auth';
 import { getInteracEmail } from '@/lib/db';
 
@@ -11,7 +11,8 @@ interface Props {
 }
 
 const { title, description, activeNav } = Astro.props;
-const t = getDictionary();
+const locale = getLocaleFromCookies(Astro.cookies);
+const t = getDictionary(locale);
 const user = await getSessionUser(Astro.cookies);
 const interacEmail = getInteracEmail();
 const addressAutocompleteEnabled = Boolean(
@@ -27,7 +28,7 @@ const pageDesc = description ?? t.brand.shortDesc;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={locale}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -48,9 +49,10 @@ const pageDesc = description ?? t.brand.shortDesc;
     data-user-name={user ? `${user.firstName} ${user.lastName}` : ''}
     data-interac-email={interacEmail}
     data-address-autocomplete={addressAutocompleteEnabled ? 'true' : 'false'}
+    data-locale={locale}
   >
     <div class="announcement-bar">
-      <span>FREE ETOBICOKE PICKUP ($0)</span> &middot; Free Canadian Shipping over $100 &middot; Save <span>10%</span> on Monthly 340g Subscriptions
+      <span>{t.hero.announcementPrefix}</span> &middot; {t.hero.announcementMid} <span>10%</span> {t.hero.announcementSuffix}
     </div>
 
     <header class="site-header">
@@ -66,11 +68,24 @@ const pageDesc = description ?? t.brand.shortDesc;
           <a href="/brew-guides" class={activeNav === 'brew-guides' ? 'active' : ''}>{t.nav.brewGuides}</a>
           <a href="/about" class={activeNav === 'about' ? 'active' : ''}>{t.nav.about}</a>
           <a href="/account" class={`nav-account-mobile ${activeNav === 'account' ? 'active' : ''}`}>
-            {user ? `Account (${user.firstName})` : 'Sign In / Account'}
+            {user ? `${t.nav.account} (${user.firstName})` : `${t.nav.signIn} / ${t.nav.account}`}
           </a>
+          <div class="nav-lang-mobile">
+            <span style="font-size:0.86rem;font-weight:600;color:var(--ink-secondary);">
+              {locale === 'fr' ? 'Langue' : 'Language'}
+            </span>
+            <div class="lang-toggle" role="group" aria-label="Language switch">
+              <button type="button" class={`js-lang-btn ${locale === 'en' ? 'active' : ''}`} data-lang="en">EN</button>
+              <button type="button" class={`js-lang-btn ${locale === 'fr' ? 'active' : ''}`} data-lang="fr">FR</button>
+            </div>
+          </div>
         </nav>
 
         <div class="header-actions">
+          <div class="lang-toggle header-lang-toggle" role="group" aria-label="Language switch">
+            <button type="button" class={`js-lang-btn ${locale === 'en' ? 'active' : ''}`} data-lang="en">EN</button>
+            <button type="button" class={`js-lang-btn ${locale === 'fr' ? 'active' : ''}`} data-lang="fr">FR</button>
+          </div>
           <a href="/account" class="icon-pill-btn header-account-btn" aria-label="Account Dashboard">
             <span>{user ? `${user.firstName}` : t.nav.signIn}</span>
           </a>
@@ -119,11 +134,13 @@ const pageDesc = description ?? t.brand.shortDesc;
           <div>
             <h4>{t.footer.shopHeading}</h4>
             <ul class="footer-links">
-              <li><a href="/shop">Shop All Coffee</a></li>
+              <li><a href="/shop">Shop All 10 Coffees</a></li>
               <li><a href="/shop/honduras-el-izote">Honduras — El Izote</a></li>
-              <li><a href="/shop/ethiopia-yirgacheffe-aricha">Ethiopia — Yirgacheffe Aricha</a></li>
-              <li><a href="/shop/mexico-chiapas-nantic">Mexico — Chiapas Nantic RFA</a></li>
-              <li><a href="/shop/honduras-la-familia-madrid">Honduras — La Familia Madrid</a></li>
+              <li><a href="/shop/ethiopia-yirgacheffe-aricha">Ethiopia — Yirgacheffe Aricha (Natural)</a></li>
+              <li><a href="/shop/ethiopia-yirgacheffe-edido">Ethiopia — Yirgacheffe Edido (Washed)</a></li>
+              <li><a href="/shop/peru-cajamarca-fto">Peru — Cajamarca FTO</a></li>
+              <li><a href="/shop/colombia-huila-supremo">Colombia — Huila Supremo</a></li>
+              <li><a href="/shop/brazil-cerrado">Brazil — Cerrado</a></li>
               <li><a href="/subscribe">Monthly 340g Subscriptions</a></li>
             </ul>
           </div>
@@ -190,17 +207,17 @@ const pageDesc = description ?? t.brand.shortDesc;
           )}
 
           <!-- Fulfillment Method Toggle -->
-          <span class="checkout-option-label">Fulfillment Method</span>
-          <div class="checkout-toggle-grid" role="radiogroup" aria-label="Fulfillment Method">
+          <span class="checkout-option-label">{locale === 'fr' ? 'Mode de livraison' : 'Fulfillment Method'}</span>
+          <div class="checkout-toggle-grid" role="radiogroup" aria-label={locale === 'fr' ? 'Mode de livraison' : 'Fulfillment Method'}>
             <label class="checkout-toggle-card" data-cart-fulfillment="pickup">
               <input type="radio" name="cartFulfillment" value="pickup" />
-              <strong>Local Etobicoke Pickup</strong>
-              <span>Free ($0.00)</span>
+              <strong>{locale === 'fr' ? 'Ramassage local à Etobicoke' : 'Local Etobicoke Pickup'}</strong>
+              <span>{locale === 'fr' ? 'Gratuit (0,00 $)' : 'Free ($0.00)'}</span>
             </label>
             <label class="checkout-toggle-card selected" data-cart-fulfillment="shipping">
               <input type="radio" name="cartFulfillment" value="shipping" checked />
-              <strong>Canadian Shipping</strong>
-              <span id="cart-ship-opt-label">$9.95 (Free over $100)</span>
+              <strong>{locale === 'fr' ? 'Livraison au Canada' : 'Canadian Shipping'}</strong>
+              <span id="cart-ship-opt-label">{locale === 'fr' ? '9,95 $ (Gratuite dès 100 $)' : '$9.95 (Free over $100)'}</span>
             </label>
           </div>
 
@@ -219,36 +236,49 @@ const pageDesc = description ?? t.brand.shortDesc;
 
           <div id="cart-pickup-group" style="display:none;">
             <div class="pickup-info-box">
-              <strong>Local Etobicoke Pickup ($0.00):</strong> Once freshly roasted, we'll email pickup timing &amp; Etobicoke address details.
+              <strong>{locale === 'fr' ? 'Ramassage local à Etobicoke (0,00 $) :' : 'Local Etobicoke Pickup ($0.00):'}</strong>{' '}
+              {locale === 'fr'
+                ? 'Une fois votre café fraîchement torréfié, nous vous enverrons les détails et l’horaire de ramassage à Etobicoke.'
+                : "Once freshly roasted, we'll email pickup timing & Etobicoke address details."}
             </div>
             <div class="form-group" style="margin-bottom:12px;">
-              <label for="cart-pickup-note">Pickup Note / Preferred Window (optional)</label>
+              <label for="cart-pickup-note">
+                {locale === 'fr' ? 'Note de ramassage / créneau préféré (facultatif)' : 'Pickup Note / Preferred Window (optional)'}
+              </label>
               <input
                 id="cart-pickup-note"
                 type="text"
                 class="input"
-                placeholder="e.g. Weekdays after 5pm or Saturday morning"
+                placeholder={locale === 'fr' ? 'ex. En semaine après 17 h ou samedi matin' : 'e.g. Weekdays after 5pm or Saturday morning'}
               />
             </div>
           </div>
 
           <!-- Payment Method Toggle -->
-          <span class="checkout-option-label">Payment Method</span>
-          <div class="checkout-toggle-grid" role="radiogroup" aria-label="Payment Method">
+          <span class="checkout-option-label">{locale === 'fr' ? 'Mode de paiement' : 'Payment Method'}</span>
+          <div class="checkout-toggle-grid" role="radiogroup" aria-label={locale === 'fr' ? 'Mode de paiement' : 'Payment Method'}>
             <label class="checkout-toggle-card" data-cart-payment="etransfer">
               <input type="radio" name="cartPayment" value="etransfer" />
-              <strong>Interac e-Transfer</strong>
-              <span>$0 Fee · Direct CAD</span>
+              <strong>{locale === 'fr' ? 'Virement Interac' : 'Interac e-Transfer'}</strong>
+              <span>{locale === 'fr' ? '0 $ de frais · CAD direct' : '$0 Fee · Direct CAD'}</span>
             </label>
             <label class="checkout-toggle-card selected" data-cart-payment="card">
               <input type="radio" name="cartPayment" value="card" checked />
-              <strong>Card / Stripe</strong>
-              <span>Instant Checkout</span>
+              <strong>{locale === 'fr' ? 'Carte / Stripe' : 'Card / Stripe'}</strong>
+              <span>{locale === 'fr' ? 'Paiement instantané' : 'Instant Checkout'}</span>
             </label>
           </div>
 
           <div id="cart-etransfer-hint" class="etransfer-info-box" style="display:none;">
-            Send Interac e-Transfer to <strong>{interacEmail}</strong> using your order number in the memo. Roasting begins once your transfer is received.
+            {locale === 'fr' ? (
+              <>
+                Envoyez un virement Interac à <strong>{interacEmail}</strong> en indiquant votre numéro de commande en note. La torréfaction débute dès réception du virement.
+              </>
+            ) : (
+              <>
+                Send Interac e-Transfer to <strong>{interacEmail}</strong> using your order number in the memo. Roasting begins once your transfer is received.
+              </>
+            )}
           </div>
 
           <div id="cart-shipping-banner" style="font-size:0.8rem;padding:9px 12px;border-radius:8px;margin-bottom:12px;background:var(--bg-oat);color:var(--ink-primary);"></div>
@@ -663,8 +693,35 @@ const pageDesc = description ?? t.brand.shortDesc;
           }
         });
 
-        // Quick-add buttons on cards
+        // Language toggle (EN | FR) persisted via cookie
+        document.querySelectorAll('.js-lang-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const nextLang = btn.getAttribute('data-lang') === 'fr' ? 'fr' : 'en';
+            document.cookie = `burrfect_lang=${nextLang}; path=/; max-age=31536000; SameSite=Lax`;
+            window.location.reload();
+          });
+        });
+
+        // Quick-add buttons on cards & Curated Bundle add buttons
         document.addEventListener('click', (e) => {
+          const bundleBtn = e.target.closest('.js-add-bundle');
+          if (bundleBtn) {
+            const selectId = bundleBtn.getAttribute('data-grind-select');
+            const selectEl = selectId ? document.getElementById(selectId) : null;
+            const grindType = selectEl?.value || 'whole-bean';
+            addItem({
+              slug: bundleBtn.getAttribute('data-slug'),
+              name: bundleBtn.getAttribute('data-name'),
+              bagSize: bundleBtn.getAttribute('data-bag-size') || '3 × 340g',
+              grindType,
+              purchaseType: 'one_time',
+              frequency: null,
+              unitPriceCents: Number(bundleBtn.getAttribute('data-price')),
+              quantity: 1,
+            });
+            return;
+          }
+
           const btn = e.target.closest('.js-quick-add');
           if (!btn) return;
           addItem({

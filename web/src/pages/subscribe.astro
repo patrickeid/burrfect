@@ -1,17 +1,25 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import CoffeeBagArt from '@/components/CoffeeBagArt.astro';
-import { formatCad, getActiveRoasts, getDictionary, getSubscriptionPriceCents } from '@/i18n';
+import {
+  formatCad,
+  getActiveRoasts,
+  getDictionary,
+  getLocaleFromCookies,
+  getSubscriptionPriceCents,
+} from '@/i18n';
 import { getSessionUser } from '@/lib/auth';
 import { getInteracEmail } from '@/lib/db';
 
-const t = getDictionary();
-const activeRoasts = getActiveRoasts();
+const locale = getLocaleFromCookies(Astro.cookies);
+const isFr = locale === 'fr';
+const t = getDictionary(locale);
+const activeRoasts = getActiveRoasts(locale);
 const user = await getSessionUser(Astro.cookies);
 const interacEmail = getInteracEmail();
 ---
 
-<BaseLayout title="Coffee Subscriptions" description={t.subscribe.subtitle} activeNav="subscribe">
+<BaseLayout title={isFr ? 'Abonnements Café' : 'Coffee Subscriptions'} description={t.subscribe.subtitle} activeNav="subscribe">
   <section class="page-banner">
     <div class="container">
       <span class="eyebrow" style="color:#e5a574;">{t.subscribe.eyebrow}</span>

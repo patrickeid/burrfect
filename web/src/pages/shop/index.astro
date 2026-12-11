@@ -1,13 +1,17 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import ProductCard from '@/components/ProductCard.astro';
-import { getDictionary } from '@/i18n';
+import BundleCard from '@/components/BundleCard.astro';
+import { getBundles, getDictionary, getLocaleFromCookies } from '@/i18n';
 
-const t = getDictionary();
+const locale = getLocaleFromCookies(Astro.cookies);
+const isFr = locale === 'fr';
+const t = getDictionary(locale);
+const bundles = getBundles(locale);
 const filterEntries = Object.entries(t.shop.filters);
 ---
 
-<BaseLayout title="Shop Coffee" description={t.shop.subtitle} activeNav="shop">
+<BaseLayout title={isFr ? 'Boutique Café' : 'Shop Coffee'} description={t.shop.subtitle} activeNav="shop">
   <section class="page-banner">
     <div class="container">
       <span class="eyebrow" style="color:#e5a574;">{t.shop.eyebrow}</span>
@@ -39,18 +43,46 @@ const filterEntries = Object.entries(t.shop.filters);
         ))}
       </div>
 
+      <!-- Curated Multi-Bag Tasting Bundles -->
+      <div id="bundles" style="margin-top:72px;padding-top:16px;">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">{t.shop.bundlesSection.eyebrow}</span>
+            <h2>{t.shop.bundlesSection.title}</h2>
+            <p>{t.shop.bundlesSection.subtitle}</p>
+          </div>
+          <span class="badge badge-teal">
+            {isFr ? 'Livraison gratuite dès 100 $ CAD' : 'Free Shipping Over $100 CAD'}
+          </span>
+        </div>
+
+        <div class="grid-3">
+          {bundles.map((bundle) => (
+            <BundleCard bundle={bundle} />
+          ))}
+        </div>
+      </div>
+
       <!-- Subscription Promo Card -->
       <div class="shop-sub-cta">
         <div>
-          <span class="badge badge-teal" style="margin-bottom:10px;">Monthly 340g Club</span>
+          <span class="badge badge-teal" style="margin-bottom:10px;">
+            {isFr ? 'Club Mensuel 340g' : 'Monthly 340g Club'}
+          </span>
           <h2 style="font-size:clamp(1.5rem,2.6vw,2.1rem);margin-bottom:6px;">
-            Brew daily? Save 10% on every 340g bag.
+            {isFr
+              ? 'Vous infusez chaque jour ? Économisez 10 % sur chaque sac de 340g.'
+              : 'Brew daily? Save 10% on every 340g bag.'}
           </h2>
           <p style="color:var(--ink-secondary);margin:0;">
-            Build a custom monthly, bi-weekly, or weekly schedule with free shipping on orders over $100 and one-click pause/cancel in your dashboard.
+            {isFr
+              ? 'Créez un calendrier mensuel, aux 2 semaines ou hebdomadaire avec livraison gratuite dès 100 $ et mise en pause en un clic.'
+              : 'Build a custom monthly, bi-weekly, or weekly schedule with free shipping on orders over $100 and one-click pause/cancel in your dashboard.'}
           </p>
         </div>
-        <a href="/subscribe" class="btn btn-primary">Build a Subscription &rarr;</a>
+        <a href="/subscribe" class="btn btn-primary">
+          {isFr ? 'Créer un abonnement' : 'Build a Subscription'} &rarr;
+        </a>
       </div>
     </div>
   </section>

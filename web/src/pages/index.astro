@@ -1,13 +1,29 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import ProductCard from '@/components/ProductCard.astro';
-import { formatCad, getActiveRoasts, getDictionary, getSubscriptionPriceCents } from '@/i18n';
+import BundleCard from '@/components/BundleCard.astro';
+import {
+  formatCad,
+  getActiveRoasts,
+  getBundles,
+  getDictionary,
+  getLocaleFromCookies,
+  getSubscriptionPriceCents,
+} from '@/i18n';
 
-const t = getDictionary();
-const activeRoasts = getActiveRoasts();
+const locale = getLocaleFromCookies(Astro.cookies);
+const isFr = locale === 'fr';
+const t = getDictionary(locale);
+const activeRoasts = getActiveRoasts(locale);
+const featuredRoasts = activeRoasts.slice(0, 6);
+const remainingRoastCount = Math.max(0, activeRoasts.length - featuredRoasts.length);
+const bundles = getBundles(locale);
 ---
 
-<BaseLayout title="BurrFect — Specialty Coffee Roasters" activeNav="home">
+<BaseLayout
+  title={isFr ? 'BurrFect — Torréfacteurs de café de spécialité' : 'BurrFect — Specialty Coffee Roasters'}
+  activeNav="home"
+>
   <!-- Cinematic Roaster Hero -->
   <section class="hero">
     <div class="hero-bg" aria-hidden="true">
@@ -62,9 +78,41 @@ const activeRoasts = getActiveRoasts();
         <a href="/shop" class="btn btn-outline">{t.home.viewAllShop} &rarr;</a>
       </div>
 
-      <div class="grid-2" style="gap:28px;">
-        {activeRoasts.map((product) => (
+      <div class="grid-3">
+        {featuredRoasts.map((product) => (
           <ProductCard product={product} />
+        ))}
+      </div>
+
+      {remainingRoastCount > 0 && (
+        <div style="text-align:center;margin-top:36px;">
+          <a href="/shop" class="btn btn-dark">
+            {isFr
+              ? `Voir les ${activeRoasts.length} torréfactions d'origine unique`
+              : `View All ${activeRoasts.length} Single-Origin Roasts`} &rarr;
+          </a>
+        </div>
+      )}
+    </div>
+  </section>
+
+  <!-- Curated Multi-Bag Tasting Bundles Highlight -->
+  <section class="section section-oat" id="bundles">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">{t.shop.bundlesSection.eyebrow}</span>
+          <h2>{t.shop.bundlesSection.title}</h2>
+          <p>{t.shop.bundlesSection.subtitle}</p>
+        </div>
+        <a href="/shop#bundles" class="btn btn-outline">
+          {isFr ? 'Voir tous les ensembles' : 'View All Bundles'} &rarr;
+        </a>
+      </div>
+
+      <div class="grid-3">
+        {bundles.map((bundle) => (
+          <BundleCard bundle={bundle} />
         ))}
       </div>
     </div>
@@ -104,12 +152,22 @@ const activeRoasts = getActiveRoasts();
             Freshly roasted single-origin beans tailored to your grind, billed &amp; tracked cleanly in your account.
           </p>
           <div class="sub-tier-list">
-            {activeRoasts.map((roast) => (
+            {featuredRoasts.map((roast) => (
               <div class="sub-tier-row">
                 <span>{roast.name} (340g)</span>
-                <strong>{formatCad(getSubscriptionPriceCents(roast, '340g'))} / mo</strong>
+                <strong>{formatCad(getSubscriptionPriceCents(roast, '340g'), locale)} / {isFr ? 'mois' : 'mo'}</strong>
               </div>
             ))}
+            {remainingRoastCount > 0 && (
+              <div class="sub-tier-row" style="border-style:dashed;opacity:0.9;">
+                <span>
+                  {isFr
+                    ? `+ ${remainingRoastCount} autres torréfactions d'origine unique en boutique`
+                    : `+ ${remainingRoastCount} more single-origin roasts in catalog`}
+                </span>
+                <strong>{formatCad(1980, locale)} / {isFr ? 'mois' : 'mo'}</strong>
+              </div>
+            )}
           </div>
           <a href="/subscribe" class="btn btn-teal" style="width:100%;margin-top:20px;">
             Start Your 340g Plan &rarr;

@@ -13,6 +13,7 @@ import {
 } from '@/lib/stripe';
 import {
   calculateShippingCents,
+  getBundleBySlug,
   getProductBySlug,
   getSubscriptionPriceCents,
 } from '@/i18n';
@@ -83,49 +84,79 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     let hasOneTime = false;
 
     for (const item of rawItems) {
-      const product = getProductBySlug(String(item.slug ?? ''));
-      if (!product || product.status !== 'active') {
-        return new Response(
-          JSON.stringify({ error: `Item "${item.slug}" is not currently available for purchase.` }),
-          { status: 400, headers: { 'Content-Type': 'application/json' } }
-        );
-      }
-
-      const bagSize: '340g' | '1kg' = item.bagSize === '1kg' ? '1kg' : '340g';
+      const slug = String(item.slug ?? '');
       const grindType = VALID_GRINDS.has(String(item.grindType)) ? String(item.grindType) : 'whole-bean';
-      const purchaseType: 'one_time' | 'subscription' =
-        item.purchaseType === 'subscription' ? 'subscription' : 'one_time';
-      const frequency =
-        purchaseType === 'subscription'
-          ? VALID_FREQS.has(String(item.frequency))
-            ? String(item.frequency)
-            : 'monthly'
-          : null;
       const quantity = Math.max(1, Math.min(20, Math.floor(Number(item.quantity) || 1)));
 
-      const unitPriceCents =
-        purchaseType === 'subscription'
-          ? getSubscriptionPriceCents(product, bagSize)
-          : bagSize === '1kg'
-            ? product.price1kgCents
-            : product.priceCents;
+      const product = getProductBySlug(slug);
+      if (product) {
+        if (product.status !== 'active' || product.stockStatus === 'out_of_stock') {
+          return new Response(
+            JSON.stringify({ error: `Item "${product.name}" is currently sold out or unavailable.` }),
+            { status: 400, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
 
-      const lineTotalCents = unitPriceCents * quantity;
-      subtotalCents += lineTotalCents;
+        const bagSize: '340g' | '1kg' = item.bagSize === '1kg' ? '1kg' : '340g';
+        const purchaseType: 'one_time' | 'subscription' =
+          item.purchaseType === 'subscription' ? 'subscription' : 'one_time';
+        const frequency =
+          purchaseType === 'subscription'
+            ? VALID_FREQS.has(String(item.frequency))
+              ? String(item.frequency)
+              : 'monthly'
+            : null;
 
-      if (purchaseType === 'subscription') hasSub = true;
-      else hasOneTime = true;
+        const unitPriceCents =
+          purchaseType === 'subscription'
+            ? getSubscriptionPriceCents(product, bagSize)
+            : bagSize === '1kg'
+              ? product.price1kgCents
+              : product.priceCents;
 
-      validatedItems.push({
-        product,
-        bagSize,
-        grindType,
-        purchaseType,
-        frequency,
-        quantity,
-        unitPriceCents,
-        lineTotalCents,
-      });
+        const lineTotalCents = unitPriceCents * quantity;
+        subtotalCents += lineTotalCents;
+
+        if (purchaseType === 'subscription') hasSub = true;
+        else hasOneTime = true;
+
+        validatedItems.push({
+          product: { slug: product.slug, name: product.name },
+          bagSize,
+          grindType,
+          purchaseType,
+          frequency,
+          quantity,
+          unitPriceCents,
+          lineTotalCents,
+        });
+        continue;
+      }
+
+      const bundle = getBundleBySlug(slug);
+      if (bundle) {
+        const unitPriceCents = bundle.priceCents;
+        const lineTotalCents = unitPriceCents * quantity;
+        subtotalCents += lineTotalCents;
+        hasOneTime = true;
+
+        validatedItems.push({
+          product: { slug: bundle.slug, name: bundle.name },
+          bagSize: bundle.bagWeight,
+          grindType,
+          purchaseType: 'one_time' as const,
+          frequency: null,
+          quantity,
+          unitPriceCents,
+          lineTotalCents,
+        });
+        continue;
+      }
+
+      return new Response(
+        JSON.stringify({ error: `Item "${slug}" is not currently available for purchase.` }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
     }
 
     const orderType = hasSub && hasOneTime ? 'mixed' : hasSub ? 'subscription' : 'one_time';

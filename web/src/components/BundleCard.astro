@@ -1,0 +1,101 @@
+---
+import CoffeeBagArt from './CoffeeBagArt.astro';
+import {
+  formatCad,
+  getDictionary,
+  getLocaleFromCookies,
+  getProductBySlug,
+  type CoffeeBundle,
+} from '@/i18n';
+
+interface Props {
+  bundle: CoffeeBundle;
+}
+
+const { bundle } = Astro.props;
+const locale = getLocaleFromCookies(Astro.cookies);
+const t = getDictionary(locale);
+const savingsCents = Math.max(0, bundle.regularPriceCents - bundle.priceCents);
+const includedProducts = bundle.includedSlugs
+  .map((s) => getProductBySlug(s, locale))
+  .filter((p): p is NonNullable<typeof p> => Boolean(p));
+const selectId = `bundle-grind-${bundle.slug}`;
+---
+
+<article class={`bundle-card ${bundle.freeShippingQualified ? 'bundle-featured' : ''}`}>
+  <div class="bundle-stage">
+    <div class="bundle-stage-badges">
+      <span class="badge badge-copper">{bundle.badge}</span>
+      {bundle.freeShippingQualified ? (
+        <span class="badge badge-success">{t.shop.bundlesSection.freeShippingBadge}</span>
+      ) : (
+        <span class="badge badge-teal">
+          {t.shop.bundlesSection.savePrefix} {formatCad(savingsCents, locale)}
+        </span>
+      )}
+    </div>
+    <div class={`bundle-bag-fan count-${includedProducts.length}`}>
+      {includedProducts.map((prod) => (
+        <div class="bundle-bag-mini">
+          <CoffeeBagArt product={prod} size="card" />
+        </div>
+      ))}
+    </div>
+  </div>
+
+  <div class="bundle-body">
+    <div class="product-origin-line">{bundle.bagWeight} &middot; {bundle.subtitle}</div>
+    <h3 class="product-card-title">{bundle.name}</h3>
+    <p style="font-size:0.88rem;color:var(--ink-secondary);margin-bottom:8px;">
+      {bundle.description}
+    </p>
+
+    <div style="font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--ink-muted);margin-top:4px;">
+      {t.shop.bundlesSection.includedLabel}
+    </div>
+    <ul class="bundle-included-list">
+      {bundle.includedNames.map((name) => (
+        <li>
+          <span class="bundle-included-dot" aria-hidden="true" />
+          <span>{name}</span>
+        </li>
+      ))}
+    </ul>
+
+    <div class="bundle-footer">
+      <div class="price-row">
+        <div>
+          <span class="price-main">{formatCad(bundle.priceCents, locale)}</span>
+          <s style="font-size:0.82rem;color:var(--ink-muted);margin-left:6px;">
+            {t.shop.bundlesSection.regPrefix} {formatCad(bundle.regularPriceCents, locale)}
+          </s>
+        </div>
+        <span class="badge badge-success">
+          {t.shop.bundlesSection.savePrefix} {formatCad(savingsCents, locale)}
+        </span>
+      </div>
+
+      <div class="form-group" style="margin-bottom:0;">
+        <label for={selectId} style="font-size:0.78rem;">{t.shop.bundlesSection.grindLabel}</label>
+        <select id={selectId} class="input js-bundle-grind">
+          {t.shop.grinds.map((g) => (
+            <option value={g.id}>{g.label}</option>
+          ))}
+        </select>
+      </div>
+
+      <button
+        type="button"
+        class={`btn ${bundle.freeShippingQualified ? 'btn-teal' : 'btn-primary'} js-add-bundle`}
+        style="width:100%;"
+        data-slug={bundle.slug}
+        data-name={bundle.name}
+        data-bag-size={bundle.bagWeight}
+        data-price={bundle.priceCents}
+        data-grind-select={selectId}
+      >
+        {t.shop.bundlesSection.addBundleCta}
+      </button>
+    </div>
+  </div>
+</article>

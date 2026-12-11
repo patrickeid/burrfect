@@ -1,11 +1,13 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { getDictionary } from '@/i18n';
+import { getDictionary, getLocaleFromCookies } from '@/i18n';
 
-const t = getDictionary();
+const locale = getLocaleFromCookies(Astro.cookies);
+const isFr = locale === 'fr';
+const t = getDictionary(locale);
 ---
 
-<BaseLayout title="Wholesale & Cafes" description={t.wholesale.subtitle} activeNav="wholesale">
+<BaseLayout title={isFr ? 'Vente en gros et cafés' : 'Wholesale & Cafes'} description={t.wholesale.subtitle} activeNav="wholesale">
   <section class="page-banner">
     <div class="container">
       <span class="eyebrow" style="color:#e5a574;">{t.wholesale.eyebrow}</span>
