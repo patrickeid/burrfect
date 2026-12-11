@@ -3,10 +3,13 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import ProductCard from '@/components/ProductCard.astro';
 import BundleCard from '@/components/BundleCard.astro';
 import { getBundles, getDictionary, getLocaleFromCookies } from '@/i18n';
+import { applyStockOverrides, getStockOverrides } from '@/lib/db';
 
 const locale = getLocaleFromCookies(Astro.cookies);
 const isFr = locale === 'fr';
 const t = getDictionary(locale);
+const stockOverrides = await getStockOverrides();
+const catalogProducts = applyStockOverrides(t.products, stockOverrides);
 const bundles = getBundles(locale);
 const filterEntries = Object.entries(t.shop.filters);
 ---
@@ -38,7 +41,7 @@ const filterEntries = Object.entries(t.shop.filters);
       </div>
 
       <div class="grid-3" id="shop-catalog-grid">
-        {t.products.map((product) => (
+        {catalogProducts.map((product) => (
           <ProductCard product={product} />
         ))}
       </div>

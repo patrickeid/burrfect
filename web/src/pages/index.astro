@@ -10,11 +10,13 @@ import {
   getLocaleFromCookies,
   getSubscriptionPriceCents,
 } from '@/i18n';
+import { applyStockOverrides, getStockOverrides } from '@/lib/db';
 
 const locale = getLocaleFromCookies(Astro.cookies);
 const isFr = locale === 'fr';
 const t = getDictionary(locale);
-const activeRoasts = getActiveRoasts(locale);
+const stockOverrides = await getStockOverrides();
+const activeRoasts = applyStockOverrides(getActiveRoasts(locale), stockOverrides);
 const featuredRoasts = activeRoasts.slice(0, 6);
 const remainingRoastCount = Math.max(0, activeRoasts.length - featuredRoasts.length);
 const bundles = getBundles(locale);

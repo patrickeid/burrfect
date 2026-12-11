@@ -1,8 +1,16 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { formatCad } from '@/i18n';
+import { formatCad, getDictionary } from '@/i18n';
+import type { Product, StockStatus } from '@/i18n';
 import { getAdminAccess } from '@/lib/admin';
-import { getDb, type OrderItemRow, type OrderRow, type SubscriptionRow } from '@/lib/db';
+import {
+  applyStockOverrides,
+  getDb,
+  getStockOverrides,
+  type OrderItemRow,
+  type OrderRow,
+  type SubscriptionRow,
+} from '@/lib/db';
 
 const access = await getAdminAccess(Astro.cookies);
 const wantsUnlock = access.passwordFallbackEnabled && Astro.url.searchParams.has('unlock');
@@ -116,6 +124,13 @@ let subscriptions: AdminSubscriptionRow[] = [];
 let inquiries: WholesaleInquiryRow[] = [];
 let roastBatches: RoastBatchEntry[] = [];
 let openOrderQueue: Array<{ key: string; productName: string; grind: string; bagSize: string; bags: number }> = [];
+let inventoryProducts: Product[] = [];
+
+const STOCK_LABELS: Record<StockStatus, { label: string; cls: string }> = {
+  in_stock: { label: 'In Stock', cls: 'stock-in' },
+  low_stock: { label: 'Stock Running Low', cls: 'stock-low' },
+  out_of_stock: { label: 'Sold Out', cls: 'stock-out' },
+};
 
 let totalRevenueCents = 0;
 let awaitingEtransferCount = 0;
@@ -130,7 +145,7 @@ const isTursoCloud = Boolean((process.env.TURSO_DATABASE_URL || import.meta.env?
 if (access.authorized) {
   const db = await getDb();
 
-  const [ordersRes, itemsRes, subsRes, inquiriesRes] = await Promise.all([
+  const [ordersRes, itemsRes, subsRes, inquiriesRes, stockOverrides] = await Promise.all([
     db.execute('SELECT * FROM orders ORDER BY created_at DESC, id DESC'),
     db.execute('SELECT * FROM order_items ORDER BY order_id DESC, id ASC'),
     db.execute(`
@@ -140,7 +155,14 @@ if (access.authorized) {
       ORDER BY CASE s.status WHEN 'active' THEN 0 WHEN 'paused' THEN 1 ELSE 2 END, s.next_roast_date ASC, s.created_at DESC
     `),
     db.execute('SELECT * FROM wholesale_inquiries ORDER BY created_at DESC, id DESC'),
+    getStockOverrides(),
   ]);
+
+  const dict = getDictionary('en');
+  inventoryProducts = applyStockOverrides(
+    dict.products.filter((p) => p.status !== 'inquiry'),
+    stockOverrides
+  );
 
   const itemsByOrder = new Map<number, OrderItemRow[]>();
   for (const rawItem of itemsRes.rows) {
@@ -376,6 +398,7 @@ if (access.authorized) {
             </p>
           </div>
           <div class="admin-banner-actions">
+            <a href="#inventory-section" class="btn btn-outline-light btn-sm">Coffee Stock</a>
             <a href="/account" class="btn btn-outline-light btn-sm">&larr; Account</a>
             <button type="button" id="admin-refresh-btn" class="btn btn-teal btn-sm">Refresh Data</button>
             {access.viaPassword && (
@@ -778,6 +801,64 @@ if (access.authorized) {
               </div>
             )}
           </section>
+
+          <!-- Coffee Inventory & Live Stock Badges -->
+          <section class="admin-section" id="inventory-section">
+            <div class="admin-section-head">
+              <div>
+                <span class="eyebrow">Live Storefront Availability</span>
+                <h2>Coffee Inventory &amp; Stock Badges</h2>
+                <p class="admin-section-sub">
+                  Toggle any coffee between In Stock, Stock Running Low, or Sold Out. Changes save to Turso and update the English &amp; French storefront immediately.
+                </p>
+              </div>
+              <span class="badge badge-teal">{inventoryProducts.length} Coffee Lots</span>
+            </div>
+
+            <div id="admin-stock-feedback"></div>
+
+            <div class="inventory-grid">
+              {inventoryProducts.map((coffee) => {
+                const meta = STOCK_LABELS[coffee.stockStatus];
+                return (
+                  <div class="inventory-row-card" data-stock-card={coffee.slug}>
+                    <div class="inventory-coffee-meta">
+                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                        <strong>{coffee.name}</strong>
+                        <span class={`stock-pill ${meta.cls} js-stock-pill`}>
+                          <span class="stock-dot" aria-hidden="true"></span>
+                          <span class="js-stock-pill-text">{meta.label}</span>
+                        </span>
+                      </div>
+                      <span class="cell-sub">
+                        {coffee.origin} · {coffee.roastLabel}
+                        {coffee.status === 'coming_soon' ? ' · Seasonal Slot' : ''}
+                      </span>
+                    </div>
+                    <div class="inventory-controls">
+                      <select
+                        class="input status-select js-stock-select"
+                        data-slug={coffee.slug}
+                        data-name={coffee.name}
+                        aria-label={`Stock status for ${coffee.name}`}
+                      >
+                        <option value="in_stock" selected={coffee.stockStatus === 'in_stock'}>
+                          In Stock
+                        </option>
+                        <option value="low_stock" selected={coffee.stockStatus === 'low_stock'}>
+                          Stock Running Low
+                        </option>
+                        <option value="out_of_stock" selected={coffee.stockStatus === 'out_of_stock'}>
+                          Sold Out
+                        </option>
+                      </select>
+                      <span class="stock-save-tag js-stock-saved" aria-live="polite"></span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
         </div>
       </section>
     </>
@@ -1024,10 +1105,152 @@ if (access.authorized) {
         });
       });
     });
+
+    // Live Coffee Inventory & Stock Status toggle
+    const STOCK_META = {
+      in_stock: { label: 'In Stock', cls: 'stock-in' },
+      low_stock: { label: 'Stock Running Low', cls: 'stock-low' },
+      out_of_stock: { label: 'Sold Out', cls: 'stock-out' },
+    };
+    const stockFeedbackEl = document.getElementById('admin-stock-feedback');
+
+    document.querySelectorAll('.js-stock-select').forEach((select) => {
+      select.dataset.prev = select.value;
+      select.addEventListener('change', async () => {
+        const slug = select.getAttribute('data-slug');
+        const name = select.getAttribute('data-name') || slug;
+        const nextStatus = select.value;
+        const card = select.closest('[data-stock-card]');
+        const pill = card?.querySelector('.js-stock-pill');
+        const pillText = card?.querySelector('.js-stock-pill-text');
+        const savedTag = card?.querySelector('.js-stock-saved');
+        if (!slug) return;
+
+        select.disabled = true;
+        if (savedTag) {
+          savedTag.textContent = 'Saving...';
+          savedTag.classList.remove('error');
+          savedTag.classList.add('visible');
+        }
+        if (stockFeedbackEl) stockFeedbackEl.innerHTML = '';
+
+        try {
+          const resp = await fetch('/api/admin/stock', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ slug, stockStatus: nextStatus }),
+          });
+          const data = await resp.json();
+          if (!resp.ok) {
+            select.value = select.dataset.prev || 'in_stock';
+            if (savedTag) {
+              savedTag.textContent = 'Error';
+              savedTag.classList.add('error');
+            }
+            if (stockFeedbackEl) {
+              stockFeedbackEl.innerHTML = `<div class="alert alert-error">${data.error || 'Could not update stock status.'}</div>`;
+            }
+            return;
+          }
+
+          select.dataset.prev = nextStatus;
+          const meta = STOCK_META[nextStatus] || STOCK_META.in_stock;
+          if (pill) {
+            pill.classList.remove('stock-in', 'stock-low', 'stock-out');
+            pill.classList.add(meta.cls);
+          }
+          if (pillText) pillText.textContent = meta.label;
+          if (savedTag) {
+            savedTag.textContent = 'Saved ✓';
+            savedTag.classList.remove('error');
+            clearTimeout(select.__saveTimer);
+            select.__saveTimer = setTimeout(() => savedTag.classList.remove('visible'), 2200);
+          }
+          window.BurrFectCart?.showToast(`${name} → ${meta.label}`);
+        } catch {
+          select.value = select.dataset.prev || 'in_stock';
+          if (stockFeedbackEl) {
+            stockFeedbackEl.innerHTML = '<div class="alert alert-error">Network error while saving stock status.</div>';
+          }
+        } finally {
+          select.disabled = false;
+        }
+      });
+    });
   })();
 </script>
 
 <style>
+  .inventory-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .inventory-row-card {
+    background: #fff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .inventory-coffee-meta {
+    min-width: 0;
+  }
+
+  .inventory-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .inventory-controls .status-select {
+    min-width: 175px;
+    font-size: 1rem;
+  }
+
+  .stock-save-tag {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--status-success);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    min-height: 16px;
+  }
+
+  .stock-save-tag.visible {
+    opacity: 1;
+  }
+
+  .stock-save-tag.error {
+    color: var(--status-danger);
+  }
+
+  @media (max-width: 860px) {
+    .inventory-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .inventory-row-card {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .inventory-controls {
+      align-items: stretch;
+    }
+
+    .inventory-controls .status-select {
+      width: 100%;
+    }
+  }
   .unlock-card {
     max-width: 440px;
     margin: 0 auto;

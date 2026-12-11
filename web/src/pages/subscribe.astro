@@ -9,12 +9,15 @@ import {
   getSubscriptionPriceCents,
 } from '@/i18n';
 import { getSessionUser } from '@/lib/auth';
-import { getInteracEmail } from '@/lib/db';
+import { applyStockOverrides, getInteracEmail, getStockOverrides } from '@/lib/db';
 
 const locale = getLocaleFromCookies(Astro.cookies);
 const isFr = locale === 'fr';
 const t = getDictionary(locale);
-const activeRoasts = getActiveRoasts(locale);
+const stockOverrides = await getStockOverrides();
+const allActiveRoasts = applyStockOverrides(getActiveRoasts(locale), stockOverrides);
+const availableRoasts = allActiveRoasts.filter((r) => r.stockStatus !== 'out_of_stock');
+const activeRoasts = availableRoasts.length > 0 ? availableRoasts : allActiveRoasts;
 const user = await getSessionUser(Astro.cookies);
 const interacEmail = getInteracEmail();
 ---

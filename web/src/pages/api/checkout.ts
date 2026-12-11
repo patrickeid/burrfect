@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import type Stripe from 'stripe';
-import { getDb, generateOrderNumber, getInteracEmail, getNextRoastDate } from '@/lib/db';
+import { getDb, generateOrderNumber, getInteracEmail, getNextRoastDate, getStockOverrides } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
 import { sendOrderConfirmationEmail } from '@/lib/email';
 import {
@@ -78,6 +78,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
           : 'Local Etobicoke Pickup'
         : rawShippingAddress;
 
+    const stockOverrides = await getStockOverrides();
     const validatedItems = [];
     let subtotalCents = 0;
     let hasSub = false;
@@ -90,7 +91,8 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
       const product = getProductBySlug(slug);
       if (product) {
-        if (product.status !== 'active' || product.stockStatus === 'out_of_stock') {
+        const effectiveStock = stockOverrides[product.slug] ?? product.stockStatus;
+        if (product.status !== 'active' || effectiveStock === 'out_of_stock') {
           return new Response(
             JSON.stringify({ error: `Item "${product.name}" is currently sold out or unavailable.` }),
             { status: 400, headers: { 'Content-Type': 'application/json' } }

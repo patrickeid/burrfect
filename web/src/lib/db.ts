@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import type { StockStatus } from '@/i18n/stock';
 
 export interface UserRow {
   id: number;
@@ -219,6 +220,11 @@ async function initDb(): Promise<Client> {
         event_type TEXT NOT NULL,
         processed_at TEXT NOT NULL DEFAULT (datetime('now'))
       )`,
+      `CREATE TABLE IF NOT EXISTS product_stock (
+        slug TEXT PRIMARY KEY,
+        stock_status TEXT NOT NULL DEFAULT 'in_stock',
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
     ],
     'write'
   );
@@ -310,4 +316,51 @@ export function generateOrderNumber(): string {
 export function getNextRoastDate(frequency: string): string {
   const days = frequency === 'weekly' ? 7 : frequency === 'biweekly' ? 14 : 30;
   return addDaysIso(days);
+}
+
+const VALID_STOCK_STATUSES = new Set<StockStatus>(['in_stock', 'low_stock', 'out_of_stock']);
+
+export async function getStockOverrides(): Promise<Record<string, StockStatus>> {
+  try {
+    const db = await getDb();
+    const res = await db.execute('SELECT slug, stock_status FROM product_stock');
+    const map: Record<string, StockStatus> = {};
+    for (const row of res.rows) {
+      const slug = String(row.slug ?? '').trim();
+      const status = String(row.stock_status ?? '').trim() as StockStatus;
+      if (slug && VALID_STOCK_STATUSES.has(status)) {
+        map[slug] = status;
+      }
+    }
+    return map;
+  } catch (err) {
+    console.warn('Could not load product_stock overrides, falling back to defaults:', err);
+    return {};
+  }
+}
+
+export async function setProductStockStatus(slug: string, status: StockStatus): Promise<void> {
+  if (!VALID_STOCK_STATUSES.has(status)) {
+    throw new Error('Invalid stock status.');
+  }
+  const db = await getDb();
+  await db.execute({
+    sql: `INSERT INTO product_stock (slug, stock_status, updated_at)
+          VALUES (?, ?, datetime('now'))
+          ON CONFLICT(slug) DO UPDATE SET
+            stock_status = excluded.stock_status,
+            updated_at = datetime('now')`,
+    args: [slug, status],
+  });
+}
+
+export function applyStockOverrides<T extends { slug: string; stockStatus: StockStatus }>(
+  products: T[],
+  overrides: Record<string, StockStatus>
+): T[] {
+  if (!overrides || Object.keys(overrides).length === 0) return products;
+  return products.map((p) => {
+    const override = overrides[p.slug];
+    return override && override !== p.stockStatus ? { ...p, stockStatus: override } : p;
+  });
 }

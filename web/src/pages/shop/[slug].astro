@@ -9,16 +9,22 @@ import {
   getProductBySlug,
   getSubscriptionPriceCents,
 } from '@/i18n';
+import { applyStockOverrides, getStockOverrides } from '@/lib/db';
 
 const { slug } = Astro.params;
 const locale = getLocaleFromCookies(Astro.cookies);
 const isFr = locale === 'fr';
 const t = getDictionary(locale);
-const product = slug ? getProductBySlug(slug, locale) : undefined;
+const baseProduct = slug ? getProductBySlug(slug, locale) : undefined;
 
-if (!product) {
+if (!baseProduct) {
   return Astro.redirect('/shop');
 }
+
+const stockOverrides = await getStockOverrides();
+const product = stockOverrides[baseProduct.slug]
+  ? { ...baseProduct, stockStatus: stockOverrides[baseProduct.slug] }
+  : baseProduct;
 
 const isActive = product.status === 'active';
 const isComingSoon = product.status === 'coming_soon';
@@ -35,7 +41,10 @@ const stockClass =
       : 'stock-out';
 const sub340Cents = getSubscriptionPriceCents(product, '340g');
 const sub1kgCents = getSubscriptionPriceCents(product, '1kg');
-const related = t.products.filter((p) => p.slug !== product.slug && p.status === 'active').slice(0, 3);
+const related = applyStockOverrides(
+  t.products.filter((p) => p.slug !== product.slug && p.status === 'active').slice(0, 3),
+  stockOverrides
+);
 ---
 
 <BaseLayout title={product.name} description={product.description} activeNav="shop">
