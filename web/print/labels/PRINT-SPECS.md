@@ -23,6 +23,10 @@
 | `burrfect-label-3.5x5-plum.svg` / `.pdf` | Deep Plum / Wine | `#7A3548` | Limited / Seasonal Micro-Lots |
 | `burrfect-labels-3.5x5-all-variants.pdf` | All 5 Variants | 5-page press PDF | Combined proofing & print run |
 
+### Coffee-Specific Pre-Filled Labels (`roasts/`)
+
+Each of the 10 active single-origin coffees also has a dedicated print-ready SVG & PDF in `roasts/` (plus a combined 10-page press PDF at `roasts/burrfect-all-10-coffees-3.5x5.pdf`) with its flavor-family color, origin/region, process/elevation, tasting notes, and pre-filled 5-dot roast level (`LIGHT`, `LIGHT-MED`, `MEDIUM`, `MED-DARK`), leaving only `ROASTED ON` blank for your date stamp.
+
 ## Color Reference
 
 - **Warm Cream Paper Fill (Full Bleed)**: `#FAF6EF`

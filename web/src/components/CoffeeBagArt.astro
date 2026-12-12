@@ -16,6 +16,15 @@ const FLUTES_D =
 
 const roastDots = [1, 2, 3, 4, 5];
 
+const ROAST_SHORT_MAP: Record<number, string> = {
+  1: 'LIGHT',
+  2: 'LIGHT-MED',
+  3: 'MEDIUM',
+  4: 'MED-DARK',
+  5: 'DARK',
+};
+const roastShortLabel = ROAST_SHORT_MAP[product.roastLevel] ?? 'MEDIUM';
+
 // Avoid repeating the country name on the bag label and ensure long origin+region pairs never collide
 const bagRegion = product.region
   .replace(new RegExp(`,\\s*${product.origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'), '')
@@ -261,14 +270,25 @@ const regionFontSize = isLongOriginRow ? '4.1' : '4.6';
             <!-- 3. 5-Dot Roast Level Indicator (L ○○○○○ D) -->
             <text
               x="54"
-              y="191.2"
+              y="188.6"
               fill="#63564b"
               font-family="'Plus Jakarta Sans', Helvetica, Arial, sans-serif"
-              font-size="4.0"
+              font-size="3.6"
               font-weight="700"
-              letter-spacing="0.8"
+              letter-spacing="0.7"
             >
               ROAST
+            </text>
+            <text
+              x="54"
+              y="194.2"
+              fill="#1a1410"
+              font-family="'Plus Jakarta Sans', Helvetica, Arial, sans-serif"
+              font-size="4.3"
+              font-weight="700"
+              letter-spacing="0.35"
+            >
+              {roastShortLabel}
             </text>
             <text
               x="104"

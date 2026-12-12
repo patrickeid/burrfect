@@ -71,14 +71,17 @@
   <g font-family="Helvetica, Arial, sans-serif">
     <!-- ORIGIN -->
     <text x="24" y="136" fill="#63564B" font-size="6.8" font-weight="700" letter-spacing="1.4">ORIGIN</text>
+
     <line x1="24" y1="162" x2="246" y2="162" stroke="#B8A99A" stroke-width="0.75"/>
 
     <!-- PROCESS -->
     <text x="24" y="180" fill="#63564B" font-size="6.8" font-weight="700" letter-spacing="1.4">PROCESS</text>
+
     <line x1="24" y1="206" x2="246" y2="206" stroke="#B8A99A" stroke-width="0.75"/>
 
     <!-- TASTING NOTES (2 generous lines) -->
     <text x="24" y="224" fill="#63564B" font-size="6.8" font-weight="700" letter-spacing="1.4">TASTING NOTES</text>
+
     <line x1="24" y1="250" x2="246" y2="250" stroke="#B8A99A" stroke-width="0.75"/>
     <line x1="24" y1="274" x2="246" y2="274" stroke="#B8A99A" stroke-width="0.75"/>
 
