@@ -12,6 +12,22 @@ const stockOverrides = await getStockOverrides();
 const catalogProducts = applyStockOverrides(t.products, stockOverrides);
 const bundles = getBundles(locale);
 const filterEntries = Object.entries(t.shop.filters);
+
+const flavorLegend = isFr
+  ? [
+      { color: '#6F4E37', label: 'Chocolaté & Noisette' },
+      { color: '#B87D3B', label: 'Doux, Miel & Floral' },
+      { color: '#9E532E', label: 'Fruité & Subtil' },
+      { color: '#008B8B', label: 'Fruité & Vif' },
+      { color: '#7A3548', label: 'Micro-lots Saisonniers' },
+    ]
+  : [
+      { color: '#6F4E37', label: 'Chocolatey & Nutty' },
+      { color: '#B87D3B', label: 'Sweet, Honey & Floral' },
+      { color: '#9E532E', label: 'Fruity & Subtle' },
+      { color: '#008B8B', label: 'Fruity & Bright' },
+      { color: '#7A3548', label: 'Limited Seasonal Lots' },
+    ];
 ---
 
 <BaseLayout title={isFr ? 'Boutique Café' : 'Shop Coffee'} description={t.shop.subtitle} activeNav="shop">
@@ -37,6 +53,19 @@ const filterEntries = Object.entries(t.shop.filters);
           >
             {label}
           </button>
+        ))}
+      </div>
+
+      <!-- Bag Color Flavor Guide -->
+      <div class="flavor-legend" aria-label={isFr ? 'Guide des couleurs par profil aromatique' : 'Bag color taste profile guide'}>
+        <span class="flavor-legend-title">
+          {isFr ? 'Guide des couleurs :' : 'Bag Color Guide:'}
+        </span>
+        {flavorLegend.map((item) => (
+          <span class="flavor-legend-pill">
+            <span class="flavor-swatch" style={`background:${item.color};`} aria-hidden="true"></span>
+            {item.label}
+          </span>
         ))}
       </div>
 
@@ -121,7 +150,45 @@ const filterEntries = Object.entries(t.shop.filters);
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
-    margin-bottom: 34px;
+    margin-bottom: 18px;
+  }
+
+  .flavor-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 12px 16px;
+    margin-bottom: 30px;
+    background: var(--bg-oat);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+  }
+
+  .flavor-legend-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-muted);
+    margin-right: 4px;
+  }
+
+  .flavor-legend-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  .flavor-swatch {
+    width: 11px;
+    height: 11px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
   }
 
   .filter-pill {

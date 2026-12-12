@@ -367,7 +367,7 @@ export const en = {
       roasterNote:
         'Developed evenly through medium roast for syrupy crema and zero bitterness. Rest 5–7 days post-roast for peak espresso sweetness.',
       brewRecommendation: '18g in → 36g out in 28 seconds at 93°C, or 1:15 drip.',
-      accentColor: '#9E532E',
+      accentColor: '#6F4E37',
       bagCode: 'HN-01',
       image: '/images/Back_1.jpeg',
     },
@@ -429,7 +429,7 @@ export const en = {
       roasterNote:
         'A remarkably versatile crowd-pleaser — medium-roast profiling brings out brown sugar body while keeping vibrant citrus and pomegranate sparkle intact.',
       brewRecommendation: 'Equally balanced across French Press (1:15), drip, and milk-based espresso.',
-      accentColor: '#6F4E37',
+      accentColor: '#9E532E',
       bagCode: 'MX-03',
       image: '/images/Back_3.jpg',
     },
@@ -442,7 +442,7 @@ export const en = {
       stockStatus: getProductStockStatus('honduras-la-familia-madrid'),
       badge: 'Filter · Light-Medium',
       origin: 'Honduras',
-      region: 'Santa Bárbara, Honduras',
+      region: 'Santa Bárbara',
       producer: 'The Madrid Family — Finca La Peña',
       process: 'Washed',
       elevation: '1,600 m',
@@ -491,7 +491,7 @@ export const en = {
       roasterNote:
         'Nutty, cocoa-forward with a buttery mouthfeel, soft caramel sweetness, medium acidity, and a clean, smooth finish. Ideal for espresso and Moka pot.',
       brewRecommendation: '18g in → 36g out in 27–30 seconds for espresso, or classic stovetop Moka pot.',
-      accentColor: '#7C4A2D',
+      accentColor: '#6F4E37',
       bagCode: 'PE-05',
       image: '/images/Back_1.jpeg',
     },
@@ -521,7 +521,7 @@ export const en = {
       roasterNote:
         'Bright notes of strawberry, peach, honeydew melon, guava, and orange blossom carried by a creamy body, bright citrus acidity, and a delicate, lingering finish. Best for V60 pour-over, filter, and AeroPress.',
       brewRecommendation: '1:16 V60 pour-over (18g to 290ml at 94°C) or crisp inverted AeroPress.',
-      accentColor: '#1E7F74',
+      accentColor: '#008B8B',
       bagCode: 'ET-06',
       image: '/images/Back_2.jpg',
     },
@@ -553,7 +553,7 @@ export const en = {
       roasterNote:
         'Balanced medium development brings out deep chocolate, sweet dried fruit, and nostalgic barley sugar sweetness that performs effortlessly across both filter and espresso.',
       brewRecommendation: '1:15.5 drip or pour-over, or 18g → 38g espresso at 93°C.',
-      accentColor: '#8B4F2F',
+      accentColor: '#9E532E',
       bagCode: 'GT-07',
       image: '/images/Back_3.jpg',
     },
@@ -584,7 +584,7 @@ export const en = {
       roasterNote:
         'Rich chocolate and warm caramel sweetness balanced by floral chamomile and golden honey notes. Clean, structured, and sweet in both filter brewers and straight espresso.',
       brewRecommendation: '1:16 Kalita Wave or Chemex at 93°C, or balanced 1:2 espresso.',
-      accentColor: '#A66332',
+      accentColor: '#B87D3B',
       bagCode: 'GT-08',
       image: '/images/Back_2.jpg',
     },
@@ -615,7 +615,7 @@ export const en = {
       roasterNote:
         'Bright citrus acidity and juicy red berry sweetness grounded by a smooth milk-to-dark chocolate finish. A classic Colombian crowd-pleaser for filter and espresso alike.',
       brewRecommendation: '1:16 V60 or batch drip at 93°C, or syrupy 18g → 38g espresso.',
-      accentColor: '#8F3E3B',
+      accentColor: '#9E532E',
       bagCode: 'CO-09',
       image: '/images/Back_1.jpeg',
     },
@@ -646,7 +646,7 @@ export const en = {
       roasterNote:
         'Velvety medium body with rich roasted nuts, creamy milk chocolate, and soft caramel sweetness—low acidity and ideal for espresso or flat whites.',
       brewRecommendation: '18.5g in → 36g out in 27–30 seconds at 92°C; shines in cortados and flat whites.',
-      accentColor: '#6B4423',
+      accentColor: '#6F4E37',
       bagCode: 'BR-10',
       image: '/images/Back_3.jpg',
     },
@@ -675,7 +675,7 @@ export const en = {
       roasterNote:
         'Each seasonal micro-lot is cupped and released in strictly limited small batches as fresh green harvests arrive. Join the waitlist below to hear first when it drops.',
       brewRecommendation: 'Best brewed on V60, Chemex, or crisp iced pour-over.',
-      accentColor: '#8C3B4A',
+      accentColor: '#7A3548',
       bagCode: 'SL-S1',
       image: '/images/Back_1.jpeg',
     },

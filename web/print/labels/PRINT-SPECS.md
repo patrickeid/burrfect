@@ -14,12 +14,14 @@
 
 ## Files Included
 
-| File | Variant | Belly-Band Hex | Suggested Use |
+| File | Variant | Belly-Band Hex | Taste Profile / Suggested Use |
 | --- | --- | --- | --- |
-| `burrfect-label-3.5x5-copper.svg` / `.pdf` | Roasted Copper | `#9E532E` | Signature Espresso / Core |
-| `burrfect-label-3.5x5-teal.svg` / `.pdf` | BurrFect Teal | `#008B8B` | Single-Origin Filter |
-| `burrfect-label-3.5x5-mocha.svg` / `.pdf` | Warm Mocha | `#6F4E37` | Organic Decaf |
-| `burrfect-labels-3.5x5-all-variants.pdf` | All 3 Variants | 3-page press PDF | Combined proofing & print run |
+| `burrfect-label-3.5x5-mocha.svg` / `.pdf` | Warm Mocha | `#6F4E37` | Chocolatey & Nutty (Espresso & Milk) |
+| `burrfect-label-3.5x5-honey.svg` / `.pdf` | Honey Amber | `#B87D3B` | Sweet, Caramel & Floral |
+| `burrfect-label-3.5x5-copper.svg` / `.pdf` | Roasted Copper | `#9E532E` | Fruity & Subtle (Red Berries, Dried Fruit & Chocolate) |
+| `burrfect-label-3.5x5-teal.svg` / `.pdf` | BurrFect Teal | `#008B8B` | Fruity & Bright (Single-Origin Filter / High-Acidity) |
+| `burrfect-label-3.5x5-plum.svg` / `.pdf` | Deep Plum / Wine | `#7A3548` | Limited / Seasonal Micro-Lots |
+| `burrfect-labels-3.5x5-all-variants.pdf` | All 5 Variants | 5-page press PDF | Combined proofing & print run |
 
 ## Color Reference
 

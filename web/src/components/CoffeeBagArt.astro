@@ -15,6 +15,14 @@ const FLUTES_D =
   'M7.46 -19.95Q13.40 -23.21 21.15 -23.08M13.55 -16.44Q20.23 -17.58 27.51 -14.94M18.16 -11.13Q24.85 -10.04 30.87 -5.17M20.80 -4.61Q26.76 -1.40 30.87 5.17M13.55 16.44Q13.40 23.21 9.41 29.85M7.46 19.95Q5.11 26.31 -0.82 31.29M0.56 21.29Q-3.73 26.54 -10.96 29.32M-6.41 20.31Q-12.17 23.88 -19.91 24.15M-21.01 3.52Q-26.80 0.00 -30.56 -6.77M-21.01 -3.52Q-25.34 -8.73 -26.69 -16.35M-18.72 -10.16Q-21.12 -16.50 -19.91 -24.15M-14.39 -15.70Q-14.60 -22.48 -10.96 -29.32';
 
 const roastDots = [1, 2, 3, 4, 5];
+
+// Avoid repeating the country name on the bag label and ensure long origin+region pairs never collide
+const bagRegion = product.region
+  .replace(new RegExp(`,\\s*${product.origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'), '')
+  .trim();
+const isLongOriginRow = product.origin.length + bagRegion.length > 24;
+const originFontSize = isLongOriginRow ? '8.8' : '9.8';
+const regionFontSize = isLongOriginRow ? '4.1' : '4.6';
 ---
 
 {isGear ? (
@@ -162,7 +170,7 @@ const roastDots = [1, 2, 3, 4, 5];
               y="122.2"
               fill="#1a1410"
               font-family="'Fraunces', Georgia, serif"
-              font-size="10.2"
+              font-size={originFontSize}
               font-weight="700"
             >
               {product.origin}
@@ -173,10 +181,10 @@ const roastDots = [1, 2, 3, 4, 5];
               text-anchor="end"
               fill="#63564b"
               font-family="'Plus Jakarta Sans', Helvetica, Arial, sans-serif"
-              font-size="4.8"
+              font-size={regionFontSize}
               font-weight="600"
             >
-              {product.region}
+              {bagRegion}
             </text>
             <line x1="54" y1="126.5" x2="156" y2="126.5" stroke="#b8a99a" stroke-width="0.55" />
 
