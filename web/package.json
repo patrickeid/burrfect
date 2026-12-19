@@ -9,10 +9,10 @@
     "preview": "astro preview --host 127.0.0.1 --port 4321"
   },
   "dependencies": {
-    "@astrojs/node": "^9.1.0",
-    "@astrojs/vercel": "^8.2.11",
+    "@astrojs/node": "^11.2.1",
+    "@astrojs/vercel": "^12.0.2",
     "@libsql/client": "^0.18.0",
-    "astro": "^5.5.0",
+    "astro": "^7.5.2",
     "stripe": "^23.3.0"
   }
 }
