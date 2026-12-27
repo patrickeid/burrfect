@@ -1,8 +1,11 @@
 import type { APIRoute } from 'astro';
 import { getDb, hashPassword } from '@/lib/db';
 import { createSession } from '@/lib/auth';
+import { validatePasswordComplexity } from '@/lib/password';
+import { getLocaleFromCookies } from '@/i18n';
 
 export const POST: APIRoute = async ({ request, cookies }) => {
+  const locale = getLocaleFromCookies(cookies);
   try {
     const body = await request.json();
     const firstName = String(body.firstName ?? '').trim();
@@ -10,6 +13,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     const email = String(body.email ?? '').trim().toLowerCase();
     const phone = String(body.phone ?? '').trim();
     const password = String(body.password ?? '');
+    const confirmPassword = String(body.confirmPassword ?? '');
 
     if (!firstName || !lastName || !email || !password) {
       return new Response(
@@ -25,9 +29,17 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       });
     }
 
-    if (password.length < 6) {
+    const pwCheck = validatePasswordComplexity(password, locale);
+    if (!pwCheck.valid) {
       return new Response(
-        JSON.stringify({ error: 'Password must be at least 6 characters long.' }),
+        JSON.stringify({ error: pwCheck.error }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (password !== confirmPassword) {
+      return new Response(
+        JSON.stringify({ error: 'Passwords do not match.' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }

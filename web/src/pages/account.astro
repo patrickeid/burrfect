@@ -3,10 +3,11 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import { formatCad, getDictionary, getLocaleFromCookies } from '@/i18n';
 import { getSessionUser } from '@/lib/auth';
 import { isAdminUser } from '@/lib/admin';
-import { getDb, getInteracEmail, type OrderItemRow, type OrderRow, type SubscriptionRow } from '@/lib/db';
+import { getDb, getInteracEmail, hashResetToken, type OrderItemRow, type OrderRow, type SubscriptionRow } from '@/lib/db';
 import { isStripeConfigured } from '@/lib/stripe';
 
 const locale = getLocaleFromCookies(Astro.cookies);
+const isFr = locale === 'fr';
 const t = getDictionary(locale);
 const user = await getSessionUser(Astro.cookies);
 const showAdminLink = isAdminUser(user);
@@ -14,6 +15,23 @@ const stripeEnabled = isStripeConfigured();
 const interacEmail = getInteracEmail();
 const recentOrderParam = Astro.url.searchParams.get('order');
 const checkoutStatusParam = Astro.url.searchParams.get('checkout');
+const resetTokenParam = Astro.url.searchParams.get('reset')?.trim() || '';
+const resetDoneParam = Astro.url.searchParams.get('reset_done') === '1';
+
+let resetTokenState: 'none' | 'valid' | 'invalid' = 'none';
+if (!user && resetTokenParam) {
+  const db = await getDb();
+  const tokenRes = await db.execute({
+    sql: 'SELECT expires_at, used_at FROM password_reset_tokens WHERE token_hash = ?',
+    args: [hashResetToken(resetTokenParam)],
+  });
+  const row = tokenRes.rows[0];
+  const valid =
+    Boolean(row) &&
+    !row.used_at &&
+    new Date(String(row.expires_at)).getTime() > Date.now();
+  resetTokenState = valid ? 'valid' : 'invalid';
+}
 
 const ORDER_STATUS_META: Record<string, { label: string; badgeClass: string }> = {
   awaiting_etransfer: { label: 'Awaiting e-Transfer', badgeClass: 'badge-amber' },
@@ -164,56 +182,264 @@ if (user) {
       {!user ? (
         <div class="auth-layout">
           <div class="auth-card">
-            <div class="auth-tabs" role="tablist">
-              <button type="button" class="auth-tab active" data-tab="login">{t.account.signInTab}</button>
-              <button type="button" class="auth-tab" data-tab="register">{t.account.registerTab}</button>
-            </div>
+            {resetTokenState === 'valid' ? (
+              <div>
+                <span class="eyebrow" style="margin-bottom:6px;">
+                  {isFr ? 'Récupération de compte' : 'Account Recovery'}
+                </span>
+                <h2 style="font-size:1.5rem;margin-bottom:6px;">
+                  {isFr ? 'Choisissez un nouveau mot de passe' : 'Set a New Password'}
+                </h2>
+                <p style="font-size:0.9rem;color:var(--ink-secondary);margin-bottom:18px;">
+                  {isFr
+                    ? 'Entrez votre nouveau mot de passe ci-dessous. Toutes vos sessions précédentes seront fermées et vous serez connecté automatiquement.'
+                    : 'Enter your new password below. All previous sessions will be signed out and you will be signed in automatically.'}
+                </p>
 
-            <div id="auth-feedback"></div>
+                <div id="reset-feedback"></div>
 
-            <!-- Login Form -->
-            <form id="login-form" class="auth-form">
-              <div class="form-group">
-                <label for="login-email">Email Address</label>
-                <input id="login-email" type="email" class="input" placeholder="you@example.com" required autocomplete="email" />
+                <form
+                  id="reset-password-form"
+                  class="auth-form"
+                  data-token={resetTokenParam}
+                  data-locale={locale}
+                >
+                  <div class="form-group">
+                    <label for="reset-new-password">
+                      {isFr ? 'Nouveau mot de passe' : 'New Password'}
+                    </label>
+                    <div class="pw-input-wrap">
+                      <input
+                        id="reset-new-password"
+                        type="password"
+                        class="input pw-input"
+                        minlength="8"
+                        required
+                        autocomplete="new-password"
+                      />
+                      <button
+                        type="button"
+                        class="pw-toggle-btn js-pw-toggle"
+                        data-target="reset-new-password"
+                        aria-label={isFr ? 'Afficher le mot de passe' : 'Show password'}
+                        aria-pressed="false"
+                      >
+                        {isFr ? 'Afficher' : 'Show'}
+                      </button>
+                    </div>
+                    <div class="pw-strength-box" id="reset-pw-strength" data-strength="0">
+                      <div class="pw-strength-track">
+                        <div class="pw-strength-fill" id="reset-pw-fill"></div>
+                      </div>
+                      <span class="pw-strength-label" id="reset-pw-label"></span>
+                    </div>
+                    <ul class="pw-checklist" id="reset-pw-checklist" aria-live="polite">
+                      <li data-rule="length"><span class="pw-dot"></span>{isFr ? 'Au moins 8 caractères' : 'At least 8 characters'}</li>
+                      <li data-rule="upper"><span class="pw-dot"></span>{isFr ? '1 lettre majuscule (A–Z)' : '1 uppercase letter (A–Z)'}</li>
+                      <li data-rule="lower"><span class="pw-dot"></span>{isFr ? '1 lettre minuscule (a–z)' : '1 lowercase letter (a–z)'}</li>
+                      <li data-rule="number"><span class="pw-dot"></span>{isFr ? '1 chiffre (0–9)' : '1 number (0–9)'}</li>
+                    </ul>
+                  </div>
+                  <div class="form-group">
+                    <label for="reset-confirm-password">
+                      {isFr ? 'Confirmer le nouveau mot de passe' : 'Confirm New Password'}
+                    </label>
+                    <div class="pw-input-wrap">
+                      <input
+                        id="reset-confirm-password"
+                        type="password"
+                        class="input pw-input"
+                        minlength="8"
+                        required
+                        autocomplete="new-password"
+                      />
+                      <button
+                        type="button"
+                        class="pw-toggle-btn js-pw-toggle"
+                        data-target="reset-confirm-password"
+                        aria-label={isFr ? 'Afficher le mot de passe' : 'Show password'}
+                        aria-pressed="false"
+                      >
+                        {isFr ? 'Afficher' : 'Show'}
+                      </button>
+                    </div>
+                    <span id="reset-password-match" class="pw-match-hint" aria-live="polite"></span>
+                  </div>
+                  <button type="submit" id="reset-submit-btn" class="btn btn-primary" style="width:100%;">
+                    {isFr ? 'Mettre à jour et me connecter' : 'Update Password & Sign In'}
+                  </button>
+                  <div style="text-align:center;margin-top:14px;">
+                    <a href="/account" class="auth-inline-link">
+                      &larr; {isFr ? 'Retour à la connexion' : 'Back to Sign In'}
+                    </a>
+                  </div>
+                </form>
               </div>
-              <div class="form-group">
-                <label for="login-password">Password</label>
-                <input id="login-password" type="password" class="input" placeholder="Enter your password" required autocomplete="current-password" />
-              </div>
-              <button type="submit" class="btn btn-primary" style="width:100%;">Sign In to Dashboard</button>
-            </form>
+            ) : (
+              <>
+                <div class="auth-tabs" role="tablist">
+                  <button type="button" class="auth-tab active" data-tab="login">{t.account.signInTab}</button>
+                  <button type="button" class="auth-tab" data-tab="register">{t.account.registerTab}</button>
+                </div>
 
-            <!-- Register Form -->
-            <form id="register-form" class="auth-form" style="display:none;">
+                {resetTokenState === 'invalid' && (
+                  <div class="alert alert-error" style="margin-bottom:14px;">
+                    {isFr
+                      ? 'Ce lien de réinitialisation est invalide ou a expiré (limite de 30 minutes). Demandez-en un nouveau ci-dessous.'
+                      : 'This password reset link is invalid or has expired (30-minute limit). Request a fresh link below.'}
+                  </div>
+                )}
+
+                <div id="auth-feedback"></div>
+
+                <!-- Login Form -->
+                <form
+                  id="login-form"
+                  class="auth-form"
+                  style={resetTokenState === 'invalid' ? 'display:none;' : undefined}
+                >
+                  <div class="form-group">
+                    <label for="login-email">{isFr ? 'Adresse courriel' : 'Email Address'}</label>
+                    <input id="login-email" type="email" class="input" placeholder={isFr ? 'vous@exemple.ca' : 'you@example.com'} required autocomplete="email" />
+                  </div>
+                  <div class="form-group">
+                    <div class="label-row">
+                      <label for="login-password" style="margin-bottom:0;">{isFr ? 'Mot de passe' : 'Password'}</label>
+                      <button type="button" id="show-forgot-btn" class="auth-inline-link">
+                        {isFr ? 'Mot de passe oublié ?' : 'Forgot password?'}
+                      </button>
+                    </div>
+                    <div class="pw-input-wrap">
+                      <input id="login-password" type="password" class="input pw-input" placeholder={isFr ? 'Entrez votre mot de passe' : 'Enter your password'} required autocomplete="current-password" />
+                      <button
+                        type="button"
+                        class="pw-toggle-btn js-pw-toggle"
+                        data-target="login-password"
+                        aria-label={isFr ? 'Afficher le mot de passe' : 'Show password'}
+                        aria-pressed="false"
+                      >
+                        {isFr ? 'Afficher' : 'Show'}
+                      </button>
+                    </div>
+                  </div>
+                  <button type="submit" class="btn btn-primary" style="width:100%;">
+                    {isFr ? 'Se connecter au tableau de bord' : 'Sign In to Dashboard'}
+                  </button>
+                </form>
+
+                <!-- Forgot Password Form -->
+                <form
+                  id="forgot-form"
+                  class="auth-form"
+                  data-locale={locale}
+                  style={resetTokenState === 'invalid' ? undefined : 'display:none;'}
+                >
+                  <p style="font-size:0.9rem;color:var(--ink-secondary);margin-top:0;margin-bottom:16px;">
+                    {isFr
+                      ? 'Entrez votre adresse courriel et nous vous enverrons un lien à usage unique (valide 30 minutes) pour réinitialiser votre mot de passe.'
+                      : "Enter your email address and we'll send you a one-time link (valid for 30 minutes) to reset your password."}
+                  </p>
+                  <div class="form-group">
+                    <label for="forgot-email">{isFr ? 'Adresse courriel' : 'Email Address'}</label>
+                    <input
+                      id="forgot-email"
+                      type="email"
+                      class="input"
+                      placeholder={isFr ? 'vous@exemple.ca' : 'you@example.com'}
+                      required
+                      autocomplete="email"
+                    />
+                  </div>
+                  <button type="submit" id="forgot-submit-btn" class="btn btn-primary" style="width:100%;">
+                    {isFr ? 'Envoyer le lien de réinitialisation' : 'Send Reset Link'}
+                  </button>
+                  <div style="text-align:center;margin-top:14px;">
+                    <button type="button" id="back-to-login-btn" class="auth-inline-link">
+                      &larr; {isFr ? 'Retour à la connexion' : 'Back to Sign In'}
+                    </button>
+                  </div>
+                </form>
+
+                <!-- Register Form -->
+                <form id="register-form" class="auth-form" style="display:none;" data-locale={locale}>
               <div class="grid-2" style="gap:12px;">
                 <div class="form-group">
-                  <label for="reg-first">First Name</label>
-                  <input id="reg-first" type="text" class="input" placeholder="First name" required autocomplete="given-name" />
+                  <label for="reg-first">{isFr ? 'Prénom' : 'First Name'}</label>
+                  <input id="reg-first" type="text" class="input" placeholder={isFr ? 'Prénom' : 'First name'} required autocomplete="given-name" />
                 </div>
                 <div class="form-group">
-                  <label for="reg-last">Last Name</label>
-                  <input id="reg-last" type="text" class="input" placeholder="Last name" required autocomplete="family-name" />
+                  <label for="reg-last">{isFr ? 'Nom' : 'Last Name'}</label>
+                  <input id="reg-last" type="text" class="input" placeholder={isFr ? 'Nom' : 'Last name'} required autocomplete="family-name" />
                 </div>
               </div>
               <div class="form-group">
-                <label for="reg-email">Email Address</label>
-                <input id="reg-email" type="email" class="input" placeholder="you@example.com" required autocomplete="email" />
-              </div>
-              <div class="form-group">
-                <label for="reg-phone">Phone (optional)</label>
+                <label for="reg-phone">{isFr ? 'Téléphone (facultatif)' : 'Phone (optional)'}</label>
                 <input id="reg-phone" type="tel" class="input" placeholder="(416) 555-0199" autocomplete="tel" />
               </div>
               <div class="form-group">
-                <label for="reg-password">Password (min 6 characters)</label>
-                <input id="reg-password" type="password" class="input" minlength="6" required autocomplete="new-password" />
+                <label for="reg-email">{isFr ? 'Adresse courriel' : 'Email Address'}</label>
+                <input id="reg-email" type="email" class="input" placeholder={isFr ? 'vous@exemple.ca' : 'you@example.com'} required autocomplete="email" />
               </div>
-              <button type="submit" class="btn btn-primary" style="width:100%;">Create BurrFect Account</button>
+              <div class="form-group">
+                <label for="reg-password">{isFr ? 'Mot de passe' : 'Password'}</label>
+                <div class="pw-input-wrap">
+                  <input id="reg-password" type="password" class="input pw-input" minlength="8" required autocomplete="new-password" />
+                  <button
+                    type="button"
+                    class="pw-toggle-btn js-pw-toggle"
+                    data-target="reg-password"
+                    aria-label={isFr ? 'Afficher le mot de passe' : 'Show password'}
+                    aria-pressed="false"
+                  >
+                    {isFr ? 'Afficher' : 'Show'}
+                  </button>
+                </div>
+                <div class="pw-strength-box" id="reg-pw-strength" data-strength="0">
+                  <div class="pw-strength-track">
+                    <div class="pw-strength-fill" id="reg-pw-fill"></div>
+                  </div>
+                  <span class="pw-strength-label" id="reg-pw-label"></span>
+                </div>
+                <ul class="pw-checklist" id="reg-pw-checklist" aria-live="polite">
+                  <li data-rule="length"><span class="pw-dot"></span>{isFr ? 'Au moins 8 caractères' : 'At least 8 characters'}</li>
+                  <li data-rule="upper"><span class="pw-dot"></span>{isFr ? '1 lettre majuscule (A–Z)' : '1 uppercase letter (A–Z)'}</li>
+                  <li data-rule="lower"><span class="pw-dot"></span>{isFr ? '1 lettre minuscule (a–z)' : '1 lowercase letter (a–z)'}</li>
+                  <li data-rule="number"><span class="pw-dot"></span>{isFr ? '1 chiffre (0–9)' : '1 number (0–9)'}</li>
+                </ul>
+              </div>
+              <div class="form-group">
+                <label for="reg-confirm-password">{isFr ? 'Confirmer le mot de passe' : 'Confirm Password'}</label>
+                <div class="pw-input-wrap">
+                  <input id="reg-confirm-password" type="password" class="input pw-input" minlength="8" required autocomplete="new-password" />
+                  <button
+                    type="button"
+                    class="pw-toggle-btn js-pw-toggle"
+                    data-target="reg-confirm-password"
+                    aria-label={isFr ? 'Afficher le mot de passe' : 'Show password'}
+                    aria-pressed="false"
+                  >
+                    {isFr ? 'Afficher' : 'Show'}
+                  </button>
+                </div>
+                <span id="reg-password-match" class="pw-match-hint" aria-live="polite"></span>
+              </div>
+              <button type="submit" id="reg-submit-btn" class="btn btn-primary" style="width:100%;">
+                {isFr ? 'Créer mon compte BurrFect' : 'Create BurrFect Account'}
+              </button>
             </form>
+              </>
+            )}
           </div>
         </div>
       ) : (
         <div class="dashboard-wrap">
+          {resetDoneParam && (
+            <div class="alert alert-success">
+              {isFr
+                ? 'Votre mot de passe a été mis à jour avec succès et vous êtes maintenant connecté.'
+                : 'Your password has been updated and you are now signed in.'}
+            </div>
+          )}
           {(recentOrderParam || checkoutStatusParam === 'stripe_success') && (
             <div class="alert alert-success" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
               <span>
@@ -471,9 +697,70 @@ if (user) {
 
 <script is:inline>
   (() => {
-    // Auth Tabs
+    // Show / Hide password toggles
+    const pageIsFr = document.documentElement.lang === 'fr';
+    document.querySelectorAll('.js-pw-toggle').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.getAttribute('data-target');
+        const input = targetId ? document.getElementById(targetId) : null;
+        if (!input) return;
+        const showing = input.type === 'text';
+        input.type = showing ? 'password' : 'text';
+        btn.setAttribute('aria-pressed', showing ? 'false' : 'true');
+        btn.textContent = showing
+          ? pageIsFr ? 'Afficher' : 'Show'
+          : pageIsFr ? 'Masquer' : 'Hide';
+      });
+    });
+
+    // Shared live password complexity & strength helper
+    const evaluatePassword = (pw) => {
+      const rules = {
+        length: pw.length >= 8,
+        upper: /[A-Z]/.test(pw),
+        lower: /[a-z]/.test(pw),
+        number: /[0-9]/.test(pw),
+      };
+      const score = Object.values(rules).filter(Boolean).length;
+      return { rules, score, valid: score === 4 };
+    };
+
+    const bindPasswordMeter = ({ inputEl, strengthBoxEl, labelEl, checklistEl, isFrMode }) => {
+      if (!inputEl) return () => ({ valid: true, score: 4 });
+      const labels = isFrMode
+        ? ['', 'Faible', 'Moyen', 'Bon', 'Fort']
+        : ['', 'Weak', 'Fair', 'Good', 'Strong'];
+      const invalidMsg = isFrMode
+        ? 'Le mot de passe doit contenir au moins 8 caractères, 1 majuscule, 1 minuscule et 1 chiffre.'
+        : 'Password must be at least 8 characters and include 1 uppercase letter, 1 lowercase letter, and 1 number.';
+
+      const update = () => {
+        const pw = inputEl.value;
+        const res = evaluatePassword(pw);
+        if (strengthBoxEl) {
+          strengthBoxEl.setAttribute('data-strength', pw ? String(res.score) : '0');
+        }
+        if (labelEl) {
+          labelEl.textContent = pw ? labels[res.score] : '';
+        }
+        if (checklistEl) {
+          Object.entries(res.rules).forEach(([key, ok]) => {
+            const item = checklistEl.querySelector(`[data-rule="${key}"]`);
+            if (item) item.classList.toggle('met', ok);
+          });
+        }
+        inputEl.setCustomValidity(pw && !res.valid ? invalidMsg : '');
+        return res;
+      };
+
+      inputEl.addEventListener('input', update);
+      return update;
+    };
+
+    // Auth Tabs & Forgot Password toggle
     const tabs = document.querySelectorAll('.auth-tab');
     const loginForm = document.getElementById('login-form');
+    const forgotForm = document.getElementById('forgot-form');
     const regForm = document.getElementById('register-form');
     const feedback = document.getElementById('auth-feedback');
 
@@ -482,10 +769,163 @@ if (user) {
         const mode = tab.getAttribute('data-tab');
         tabs.forEach((t) => t.classList.toggle('active', t === tab));
         if (loginForm) loginForm.style.display = mode === 'login' ? '' : 'none';
+        if (forgotForm) forgotForm.style.display = 'none';
         if (regForm) regForm.style.display = mode === 'register' ? '' : 'none';
         if (feedback) feedback.innerHTML = '';
       });
     });
+
+    document.getElementById('show-forgot-btn')?.addEventListener('click', () => {
+      const loginEmail = document.getElementById('login-email')?.value?.trim();
+      const forgotEmail = document.getElementById('forgot-email');
+      if (loginEmail && forgotEmail && !forgotEmail.value) {
+        forgotEmail.value = loginEmail;
+      }
+      if (loginForm) loginForm.style.display = 'none';
+      if (forgotForm) forgotForm.style.display = '';
+      if (feedback) feedback.innerHTML = '';
+      forgotEmail?.focus();
+    });
+
+    document.getElementById('back-to-login-btn')?.addEventListener('click', () => {
+      if (forgotForm) forgotForm.style.display = 'none';
+      if (loginForm) loginForm.style.display = '';
+      if (feedback) feedback.innerHTML = '';
+    });
+
+    // Forgot Password submit
+    forgotForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (feedback) feedback.innerHTML = '';
+      const emailInput = document.getElementById('forgot-email');
+      const submitBtn = document.getElementById('forgot-submit-btn');
+      const isFrForgot = forgotForm.getAttribute('data-locale') === 'fr';
+      const email = emailInput?.value.trim() || '';
+      if (!email) return;
+
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        const resp = await fetch('/api/auth/forgot-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email }),
+        });
+        const data = await resp.json();
+        if (resp.ok) {
+          if (feedback) {
+            feedback.innerHTML = `<div class="alert alert-success">${data.message}</div>`;
+          }
+          if (emailInput) emailInput.value = '';
+        } else if (feedback) {
+          feedback.innerHTML = `<div class="alert alert-error">${data.error}</div>`;
+        }
+      } catch {
+        if (feedback) {
+          feedback.innerHTML = `<div class="alert alert-error">${isFrForgot ? 'Erreur réseau. Veuillez réessayer.' : 'Network error. Please try again.'}</div>`;
+        }
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    });
+
+    // Reset Password form (/account?reset=<token>)
+    const resetForm = document.getElementById('reset-password-form');
+    if (resetForm) {
+      const resetPwEl = document.getElementById('reset-new-password');
+      const resetConfirmEl = document.getElementById('reset-confirm-password');
+      const resetMatchHint = document.getElementById('reset-password-match');
+      const resetFeedback = document.getElementById('reset-feedback');
+      const resetIsFr = resetForm.getAttribute('data-locale') === 'fr';
+      const checkResetStrength = bindPasswordMeter({
+        inputEl: resetPwEl,
+        strengthBoxEl: document.getElementById('reset-pw-strength'),
+        labelEl: document.getElementById('reset-pw-label'),
+        checklistEl: document.getElementById('reset-pw-checklist'),
+        isFrMode: resetIsFr,
+      });
+
+      const syncResetMatch = () => {
+        if (!resetPwEl || !resetConfirmEl) return true;
+        const pw = resetPwEl.value;
+        const confirm = resetConfirmEl.value;
+        if (!confirm) {
+          resetConfirmEl.setCustomValidity('');
+          if (resetMatchHint) {
+            resetMatchHint.textContent = '';
+            resetMatchHint.className = 'pw-match-hint';
+          }
+          return true;
+        }
+        if (pw !== confirm) {
+          const msg = resetIsFr ? 'Les mots de passe ne correspondent pas.' : 'Passwords do not match.';
+          resetConfirmEl.setCustomValidity(msg);
+          if (resetMatchHint) {
+            resetMatchHint.textContent = msg;
+            resetMatchHint.className = 'pw-match-hint mismatch';
+          }
+          return false;
+        }
+        resetConfirmEl.setCustomValidity('');
+        if (resetMatchHint) {
+          resetMatchHint.textContent = resetIsFr ? 'Les mots de passe correspondent.' : 'Passwords match.';
+          resetMatchHint.className = 'pw-match-hint match';
+        }
+        return true;
+      };
+
+      resetPwEl?.addEventListener('input', syncResetMatch);
+      resetConfirmEl?.addEventListener('input', syncResetMatch);
+
+      resetForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (resetFeedback) resetFeedback.innerHTML = '';
+        const password = resetPwEl?.value ?? '';
+        const confirmPassword = resetConfirmEl?.value ?? '';
+        const strength = checkResetStrength();
+        if (!strength.valid) {
+          if (resetFeedback) {
+            resetFeedback.innerHTML = `<div class="alert alert-error">${resetIsFr ? 'Le mot de passe doit contenir au moins 8 caractères, 1 majuscule, 1 minuscule et 1 chiffre.' : 'Password must be at least 8 characters and include 1 uppercase letter, 1 lowercase letter, and 1 number.'}</div>`;
+          }
+          resetPwEl?.focus();
+          return;
+        }
+        if (!syncResetMatch() || password !== confirmPassword) {
+          if (resetFeedback) {
+            resetFeedback.innerHTML = `<div class="alert alert-error">${resetIsFr ? 'Les mots de passe ne correspondent pas.' : 'Passwords do not match.'}</div>`;
+          }
+          resetConfirmEl?.focus();
+          return;
+        }
+
+        const btn = document.getElementById('reset-submit-btn');
+        if (btn) btn.disabled = true;
+        try {
+          const resp = await fetch('/api/auth/reset-password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              token: resetForm.getAttribute('data-token') || '',
+              password,
+              confirmPassword,
+            }),
+          });
+          const data = await resp.json();
+          if (resp.ok) {
+            window.location.href = '/account?reset_done=1';
+            return;
+          }
+          if (resetFeedback) {
+            resetFeedback.innerHTML = `<div class="alert alert-error">${data.error}</div>`;
+          }
+        } catch {
+          if (resetFeedback) {
+            resetFeedback.innerHTML = `<div class="alert alert-error">${resetIsFr ? 'Impossible de réinitialiser le mot de passe.' : 'Could not reset password right now.'}</div>`;
+          }
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
+    }
 
     // Sign In
     loginForm?.addEventListener('submit', async (e) => {
@@ -507,27 +947,117 @@ if (user) {
       }
     });
 
-    // Register
+    // Register (with live complexity + Confirm Password validation)
+    const regPasswordEl = document.getElementById('reg-password');
+    const regConfirmEl = document.getElementById('reg-confirm-password');
+    const regMatchHint = document.getElementById('reg-password-match');
+    const regIsFr = regForm?.getAttribute('data-locale') === 'fr';
+    const checkRegStrength = bindPasswordMeter({
+      inputEl: regPasswordEl,
+      strengthBoxEl: document.getElementById('reg-pw-strength'),
+      labelEl: document.getElementById('reg-pw-label'),
+      checklistEl: document.getElementById('reg-pw-checklist'),
+      isFrMode: regIsFr,
+    });
+
+    const syncPasswordMatch = () => {
+      if (!regPasswordEl || !regConfirmEl) return true;
+      const pw = regPasswordEl.value;
+      const confirm = regConfirmEl.value;
+
+      if (!confirm) {
+        regConfirmEl.setCustomValidity('');
+        if (regMatchHint) {
+          regMatchHint.textContent = '';
+          regMatchHint.className = 'pw-match-hint';
+        }
+        return true;
+      }
+
+      if (pw !== confirm) {
+        const mismatchMsg = regIsFr
+          ? 'Les mots de passe ne correspondent pas.'
+          : 'Passwords do not match.';
+        regConfirmEl.setCustomValidity(mismatchMsg);
+        if (regMatchHint) {
+          regMatchHint.textContent = mismatchMsg;
+          regMatchHint.className = 'pw-match-hint mismatch';
+        }
+        return false;
+      }
+
+      regConfirmEl.setCustomValidity('');
+      if (regMatchHint) {
+        regMatchHint.textContent = regIsFr
+          ? 'Les mots de passe correspondent.'
+          : 'Passwords match.';
+        regMatchHint.className = 'pw-match-hint match';
+      }
+      return true;
+    };
+
+    regPasswordEl?.addEventListener('input', syncPasswordMatch);
+    regConfirmEl?.addEventListener('input', syncPasswordMatch);
+
     regForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (feedback) feedback.innerHTML = '';
-      const payload = {
-        firstName: document.getElementById('reg-first')?.value.trim(),
-        lastName: document.getElementById('reg-last')?.value.trim(),
-        email: document.getElementById('reg-email')?.value.trim(),
-        phone: document.getElementById('reg-phone')?.value.trim(),
-        password: document.getElementById('reg-password')?.value,
-      };
-      const resp = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = await resp.json();
-      if (resp.ok) {
-        window.location.href = '/account';
-      } else if (feedback) {
-        feedback.innerHTML = `<div class="alert alert-error">${data.error}</div>`;
+
+      const password = regPasswordEl?.value ?? '';
+      const confirmPassword = regConfirmEl?.value ?? '';
+      const strength = checkRegStrength();
+      if (!strength.valid) {
+        const msg = regIsFr
+          ? 'Le mot de passe doit contenir au moins 8 caractères, 1 majuscule, 1 minuscule et 1 chiffre.'
+          : 'Password must be at least 8 characters and include 1 uppercase letter, 1 lowercase letter, and 1 number.';
+        if (feedback) {
+          feedback.innerHTML = `<div class="alert alert-error">${msg}</div>`;
+        }
+        regPasswordEl?.focus();
+        return;
+      }
+      if (!syncPasswordMatch() || password !== confirmPassword) {
+        const mismatchMsg = regIsFr
+          ? 'Les mots de passe ne correspondent pas.'
+          : 'Passwords do not match.';
+        if (feedback) {
+          feedback.innerHTML = `<div class="alert alert-error">${mismatchMsg}</div>`;
+        }
+        regConfirmEl?.focus();
+        return;
+      }
+
+      const submitBtn = document.getElementById('reg-submit-btn');
+      if (submitBtn) submitBtn.disabled = true;
+
+      try {
+        const payload = {
+          firstName: document.getElementById('reg-first')?.value.trim(),
+          lastName: document.getElementById('reg-last')?.value.trim(),
+          phone: document.getElementById('reg-phone')?.value.trim(),
+          email: document.getElementById('reg-email')?.value.trim(),
+          password,
+          confirmPassword,
+        };
+        const resp = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await resp.json();
+        if (resp.ok) {
+          window.location.href = '/account';
+          return;
+        }
+        if (feedback) {
+          feedback.innerHTML = `<div class="alert alert-error">${data.error}</div>`;
+        }
+      } catch {
+        if (feedback) {
+          feedback.innerHTML = `<div class="alert alert-error">${regIsFr ? 'Impossible de créer le compte pour le moment.' : 'Could not create account right now.'}</div>`;
+        }
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
       }
     });
 
@@ -647,6 +1177,194 @@ if (user) {
     border-radius: var(--radius-lg);
     padding: 28px;
     box-shadow: var(--shadow-md);
+  }
+
+  .pw-match-hint {
+    display: block;
+    min-height: 18px;
+    margin-top: 5px;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  .pw-match-hint.match {
+    color: var(--status-success);
+  }
+
+  .pw-match-hint.mismatch {
+    color: var(--status-danger);
+  }
+
+  .label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+
+  .auth-inline-link {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--accent-teal);
+    font-family: var(--font-sans);
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .auth-inline-link:hover {
+    color: var(--ink-primary);
+  }
+
+  .pw-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .pw-input {
+    padding-right: 72px;
+  }
+
+  .pw-toggle-btn {
+    position: absolute;
+    right: 10px;
+    background: none;
+    border: none;
+    padding: 4px 6px;
+    font-family: var(--font-sans);
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--accent-teal);
+    cursor: pointer;
+    border-radius: 6px;
+  }
+
+  .pw-toggle-btn:hover {
+    background: var(--accent-teal-soft);
+  }
+
+  .pw-strength-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+  }
+
+  .pw-strength-track {
+    flex: 1;
+    height: 6px;
+    background: #eae2d6;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .pw-strength-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    transition: width 0.2s ease, background-color 0.2s ease;
+  }
+
+  .pw-strength-box[data-strength='1'] .pw-strength-fill {
+    width: 25%;
+    background: #c53d3d;
+  }
+
+  .pw-strength-box[data-strength='2'] .pw-strength-fill {
+    width: 50%;
+    background: #d4862a;
+  }
+
+  .pw-strength-box[data-strength='3'] .pw-strength-fill {
+    width: 75%;
+    background: var(--accent-teal);
+  }
+
+  .pw-strength-box[data-strength='4'] .pw-strength-fill {
+    width: 100%;
+    background: var(--status-success);
+  }
+
+  .pw-strength-label {
+    min-width: 50px;
+    text-align: right;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--ink-muted);
+  }
+
+  .pw-strength-box[data-strength='1'] .pw-strength-label {
+    color: #c53d3d;
+  }
+
+  .pw-strength-box[data-strength='2'] .pw-strength-label {
+    color: #b26b17;
+  }
+
+  .pw-strength-box[data-strength='3'] .pw-strength-label {
+    color: var(--accent-teal);
+  }
+
+  .pw-strength-box[data-strength='4'] .pw-strength-label {
+    color: var(--status-success);
+  }
+
+  .pw-checklist {
+    list-style: none;
+    padding: 0;
+    margin: 8px 0 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 12px;
+    font-size: 0.77rem;
+    color: var(--ink-muted);
+  }
+
+  .pw-checklist li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: color 0.15s ease;
+  }
+
+  .pw-dot {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 1.5px solid #c5b4a0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 0.62rem;
+    line-height: 1;
+    transition: all 0.15s ease;
+  }
+
+  .pw-checklist li.met {
+    color: var(--status-success);
+    font-weight: 600;
+  }
+
+  .pw-checklist li.met .pw-dot {
+    background: var(--status-success);
+    border-color: var(--status-success);
+    color: #fff;
+  }
+
+  .pw-checklist li.met .pw-dot::after {
+    content: '✓';
+  }
+
+  @media (max-width: 480px) {
+    .pw-checklist {
+      grid-template-columns: 1fr;
+    }
   }
 
   .auth-tabs {

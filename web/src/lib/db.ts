@@ -92,6 +92,10 @@ export function verifyPassword(password: string, stored: string): boolean {
   return crypto.timingSafeEqual(derived, keyBuf);
 }
 
+export function hashResetToken(rawToken: string): string {
+  return crypto.createHash('sha256').update(rawToken).digest('hex');
+}
+
 function resolveDbConfig(): { url: string; authToken?: string; isLocalFile: boolean } {
   const tursoUrl = (process.env.TURSO_DATABASE_URL || import.meta.env?.TURSO_DATABASE_URL || '').trim();
   const tursoToken = (process.env.TURSO_AUTH_TOKEN || import.meta.env?.TURSO_AUTH_TOKEN || '').trim();
@@ -224,6 +228,14 @@ async function initDb(): Promise<Client> {
         slug TEXT PRIMARY KEY,
         stock_status TEXT NOT NULL DEFAULT 'in_stock',
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE TABLE IF NOT EXISTS password_reset_tokens (
+        token_hash TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        expires_at TEXT NOT NULL,
+        used_at TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )`,
     ],
     'write'

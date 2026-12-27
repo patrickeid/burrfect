@@ -519,3 +519,87 @@ export async function sendEtransferPaidEmail(
     textContent: textLines.join('\n'),
   });
 }
+
+export interface PasswordResetEmailInput {
+  customerEmail: string;
+  customerName: string;
+  resetUrl: string;
+  locale?: 'en' | 'fr';
+}
+
+export async function sendPasswordResetEmail(
+  input: PasswordResetEmailInput
+): Promise<EmailSendResult> {
+  const isFr = input.locale === 'fr';
+  const firstName = (input.customerName || '').trim().split(/\s+/)[0] || (isFr ? 'amateur de café' : 'Coffee Lover');
+
+  const bodyHtml = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#FFFFFF;border:1px solid #E5DBCD;border-radius:10px;">
+      <tr>
+        <td style="padding:22px 20px;text-align:center;">
+          <a href="${escapeHtml(input.resetUrl)}" style="display:inline-block;background-color:#9E532E;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:15px;padding:13px 26px;border-radius:999px;">
+            ${isFr ? 'Réinitialiser mon mot de passe' : 'Reset My Password'}
+          </a>
+          <p style="margin:16px 0 0;font-size:12px;line-height:1.55;color:#63564B;">
+            ${
+              isFr
+                ? 'Ce lien est à usage unique et expire dans <strong>30 minutes</strong>. Si vous n’avez pas demandé de réinitialisation, vous pouvez ignorer ce courriel en toute sécurité.'
+                : 'This one-time link expires in <strong>30 minutes</strong>. If you did not request a password reset, you can safely ignore this email.'
+            }
+          </p>
+          <p style="margin:12px 0 0;font-size:11px;line-height:1.5;color:#7E7064;word-break:break-all;">
+            ${isFr ? 'Ou copiez ce lien dans votre navigateur :' : 'Or copy this link into your browser:'}<br />
+            <a href="${escapeHtml(input.resetUrl)}" style="color:#008B8B;">${escapeHtml(input.resetUrl)}</a>
+          </p>
+        </td>
+      </tr>
+    </table>`;
+
+  const htmlContent = renderEmailShell({
+    preheader: isFr
+      ? 'Réinitialisez votre mot de passe BurrFect (lien valide 30 minutes).'
+      : 'Reset your BurrFect account password (link valid for 30 minutes).',
+    badgeText: isFr ? 'Réinitialisation · 30 min' : 'Password Recovery · 30 min',
+    badgeBg: '#FFF3E4',
+    badgeColor: '#9E532E',
+    heading: isFr ? 'Réinitialisez votre mot de passe' : 'Reset your BurrFect password',
+    introHtml: isFr
+      ? `Bonjour ${escapeHtml(firstName)}, nous avons reçu une demande de réinitialisation du mot de passe de votre compte BurrFect. Cliquez sur le bouton ci-dessous pour choisir un nouveau mot de passe.`
+      : `Hi ${escapeHtml(firstName)}, we received a request to reset your BurrFect account password. Click the button below to choose a new password.`,
+    bodyHtml,
+  });
+
+  const textLines = isFr
+    ? [
+        'BURRFECT COFFEE ROASTERS — RÉINITIALISATION DU MOT DE PASSE',
+        '',
+        `Bonjour ${firstName},`,
+        'Cliquez sur le lien ci-dessous pour choisir un nouveau mot de passe (valide 30 minutes, usage unique) :',
+        input.resetUrl,
+        '',
+        'Si vous n’avez pas demandé cette réinitialisation, ignorez simplement ce courriel.',
+      ]
+    : [
+        'BURRFECT COFFEE ROASTERS — PASSWORD RECOVERY',
+        '',
+        `Hi ${firstName},`,
+        'Click the link below to set a new password (valid for 30 minutes, single-use):',
+        input.resetUrl,
+        '',
+        'If you did not request this reset, you can safely ignore this email.',
+      ];
+
+  const result = await sendViaBrevo({
+    to: [{ email: input.customerEmail, name: input.customerName || undefined }],
+    subject: isFr
+      ? 'Réinitialisation de votre mot de passe BurrFect'
+      : 'Reset your BurrFect account password',
+    htmlContent,
+    textContent: textLines.join('\n'),
+  });
+
+  if (result.skipped) {
+    console.info(`[BurrFect Dev] Password reset link for ${input.customerEmail}: ${input.resetUrl}`);
+  }
+  return result;
+}
