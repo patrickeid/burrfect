@@ -40,7 +40,7 @@ const notesLine = product.tastingNotes.join(' · ');
 ) : (
   <div class={`bag-art-wrap bag-art-${size} ${isComingSoon ? 'bag-muted' : ''}`}>
     <svg
-      viewBox="0 0 864 1152"
+      viewBox="150 155 570 905"
       class="bag-svg"
       role="img"
       aria-label={`${product.name} ${product.bagWeight} coffee bag`}
@@ -51,14 +51,14 @@ const notesLine = product.tastingNotes.join(' · ');
         </clipPath>
       </defs>
 
-      <!-- Photorealistic Nano Banana Studio Deep Espresso Brown + Copper Foil + Spot-UV Pouch -->
+      <!-- Photorealistic Transparent Cutout of Nano Banana Flagship Pouch -->
       <image
-        href="/images/flagship-pouch-base.jpg"
-        x="0"
-        y="0"
-        width="864"
-        height="1152"
-        preserveAspectRatio="xMidYMid slice"
+        href="/images/flagship-pouch-cutout.png"
+        x="150"
+        y="155"
+        width="570"
+        height="905"
+        preserveAspectRatio="xMidYMid meet"
       />
 
       <!-- Perspective-Matched Live Cotton Origin Card Overlay -->
@@ -231,20 +231,18 @@ const notesLine = product.tastingNotes.join(' · ');
 
   .bag-art-card .bag-svg {
     width: 100%;
-    max-width: 225px;
+    max-width: 174px;
     height: auto;
-    border-radius: 12px;
-    box-shadow: 0 10px 24px rgba(23, 18, 14, 0.14);
+    filter: drop-shadow(0 14px 16px rgba(23, 18, 14, 0.24));
     transition: transform 0.25s ease;
     display: block;
   }
 
   .bag-art-detail .bag-svg {
     width: 100%;
-    max-width: 360px;
+    max-width: 280px;
     height: auto;
-    border-radius: 14px;
-    box-shadow: 0 14px 32px rgba(23, 18, 14, 0.18);
+    filter: drop-shadow(0 18px 22px rgba(23, 18, 14, 0.26));
     display: block;
   }
 

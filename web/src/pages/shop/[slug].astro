@@ -56,7 +56,7 @@ const related = applyStockOverrides(
         <!-- Left Visual Stage -->
         <div class="pdp-visual-col">
           <div class="pdp-stage">
-            <div class="stage-top-bar" style="padding:18px 18px 0;">
+            <div class="stage-top-bar">
               <span
                 class={`badge ${
                   isComingSoon ? 'badge-amber' : isGear ? 'badge-dark' : 'badge-teal'
@@ -426,11 +426,22 @@ const related = applyStockOverrides(
     background: radial-gradient(circle at 50% 35%, #fdfaf5 0%, #eae0d1 100%);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-lg);
-    padding: 46px 24px 36px;
+    padding: 18px 24px 36px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 20px;
+    min-height: 410px;
+  }
+
+  .pdp-stage .stage-top-bar {
+    width: 100%;
     display: flex;
     align-items: center;
-    justify-content: center;
-    min-height: 410px;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
   }
 
   .pdp-photo-strip {
