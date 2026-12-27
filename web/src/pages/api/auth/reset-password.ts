@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { getDb, hashPassword, hashResetToken } from '@/lib/db';
+import { getDb, hashPassword, hashResetToken, verifyPassword } from '@/lib/db';
 import { destroySession } from '@/lib/auth';
 import { validatePasswordComplexity } from '@/lib/password';
 import { getLocaleFromCookies } from '@/i18n';
@@ -45,7 +45,10 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     const db = await getDb();
     const tokenHash = hashResetToken(rawToken);
     const tokenRes = await db.execute({
-      sql: 'SELECT token_hash, user_id, expires_at, used_at FROM password_reset_tokens WHERE token_hash = ?',
+      sql: `SELECT t.token_hash, t.user_id, t.expires_at, t.used_at, u.password_hash
+            FROM password_reset_tokens t
+            JOIN users u ON u.id = t.user_id
+            WHERE t.token_hash = ?`,
       args: [tokenHash],
     });
 
@@ -59,6 +62,17 @@ export const POST: APIRoute = async ({ request, cookies }) => {
           error: isFr
             ? 'Ce lien de réinitialisation est invalide ou a expiré. Demandez-en un nouveau.'
             : 'This password reset link is invalid or has expired. Please request a new one.',
+        }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (row.password_hash && verifyPassword(password, String(row.password_hash))) {
+      return new Response(
+        JSON.stringify({
+          error: isFr
+            ? 'Votre nouveau mot de passe ne peut pas être identique à votre mot de passe actuel. Veuillez en choisir un autre.'
+            : 'Your new password cannot be the same as your current password. Please choose a different one.',
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
