@@ -397,7 +397,7 @@ export const en = {
       roasterNote:
         'Light-medium development preserves bright berry aromatics and natural fruit sweetness. Exceptional on flat-burr grinders for V60 and modern espresso.',
       brewRecommendation: '1:16 ratio (20g coffee to 320ml water at 93°C), 2:45 brew time.',
-      accentColor: '#008B8B',
+      accentColor: '#A63A32',
       bagCode: 'ET-02',
       image: '/images/Back_2.jpg',
     },
@@ -521,7 +521,7 @@ export const en = {
       roasterNote:
         'Bright notes of strawberry, peach, honeydew melon, guava, and orange blossom carried by a creamy body, bright citrus acidity, and a delicate, lingering finish. Best for V60 pour-over, filter, and AeroPress.',
       brewRecommendation: '1:16 V60 pour-over (18g to 290ml at 94°C) or crisp inverted AeroPress.',
-      accentColor: '#008B8B',
+      accentColor: '#A63A32',
       bagCode: 'ET-06',
       image: '/images/Back_2.jpg',
     },

@@ -329,7 +329,7 @@ export const fr: Dictionary = {
       roasterNote:
         'Le développement léger-moyen préserve les arômes fruités et la douceur naturelle. Exceptionnel sur meules plates en V60 et en espresso moderne.',
       brewRecommendation: 'Ratio 1:16 (20 g de café pour 320 ml d’eau à 93 °C), temps d’infusion 2:45.',
-      accentColor: '#008B8B',
+      accentColor: '#A63A32',
       bagCode: 'ET-02',
       image: '/images/Back_2.jpg',
     },
@@ -453,7 +453,7 @@ export const fr: Dictionary = {
       roasterNote:
         'Notes vives de fraise, pêche, melon miel, goyave et fleur d’oranger portées par un corps crémeux, une acidité d’agrumes lumineuse et une finale délicate. Idéal en V60, filtre et AeroPress.',
       brewRecommendation: 'V60 1:16 (18 g pour 290 ml à 94 °C) ou AeroPress inversé.',
-      accentColor: '#008B8B',
+      accentColor: '#A63A32',
       bagCode: 'ET-06',
       image: '/images/Back_2.jpg',
     },

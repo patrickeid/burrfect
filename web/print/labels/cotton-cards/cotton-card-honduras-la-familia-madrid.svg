@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- BurrFect 3.75" x 2.5" Cotton Origin Card (honduras-la-familia-madrid) | Trim 270x180pt | Bleed 9pt | Media 288x198pt -->
+<svg xmlns="http://www.w3.org/2000/svg" width="4.0in" height="2.75in" viewBox="0 0 288 198" role="img" aria-label="BurrFect Cotton Origin Card - honduras-la-familia-madrid">
+  <rect x="0" y="0" width="288" height="198" fill="#FAF6EF"/>
+  <!-- Full-bleed Left Vertical Flavor-Family Accent Bar -->
+  <rect x="0" y="0" width="21" height="198" fill="#B87D3B"/>
+
+  <g font-family="Helvetica, Arial, sans-serif">
+    <text x="34" y="31" fill="#5C4E43" font-size="6.8" font-weight="700" letter-spacing="1.1">SINGLE ORIGIN</text>
+    <text x="266" y="31" text-anchor="end" fill="#7A6B5E" font-size="7.2" font-weight="600">Santa Bárbara</text>
+    <text x="34" y="48" fill="#1A1410" font-family="Georgia, serif" font-size="10.8" font-weight="700">HONDURAS • LA FAMILIA MADRID</text>
+    <line x1="34" y1="56" x2="266" y2="56" stroke="#C5B4A0" stroke-width="0.7"/>
+
+    <text x="34" y="71" fill="#5C4E43" font-size="7.4" font-weight="700" letter-spacing="0.5">PROCESS: <tspan fill="#1A1410">WASHED</tspan></text>
+    <text x="266" y="71" text-anchor="end" fill="#5C4E43" font-size="7.4" font-weight="600">1,600 m</text>
+    <line x1="34" y1="80" x2="266" y2="80" stroke="#C5B4A0" stroke-width="0.7"/>
+
+    <text x="34" y="94" fill="#5C4E43" font-size="6.6" font-weight="700" letter-spacing="1.0">TASTING NOTES:</text>
+    <text x="34" y="108" fill="#1A1410" font-size="9.0" font-weight="600">Honey • Panela • Vanilla</text>
+    <line x1="34" y1="116" x2="266" y2="116" stroke="#C5B4A0" stroke-width="0.7"/>
+
+    <text x="34" y="129.5" fill="#5C4E43" font-size="7.2" font-weight="700" letter-spacing="0.5">ROAST: <tspan fill="#1A1410">LIGHT-MEDIUM</tspan></text>
+    <text x="197" y="129.5" fill="#7A6B5E" font-size="6.8" font-weight="700">L</text>
+    <circle cx="208.0" cy="127.0" r="3.6" fill="#1A1410" stroke="#1A1410" stroke-width="0.85"/>
+    <circle cx="219.2" cy="127.0" r="3.6" fill="#1A1410" stroke="#1A1410" stroke-width="0.85"/>
+    <circle cx="230.4" cy="127.0" r="3.6" fill="#FAF6EF" stroke="#1A1410" stroke-width="0.85"/>
+    <circle cx="241.6" cy="127.0" r="3.6" fill="#FAF6EF" stroke="#1A1410" stroke-width="0.85"/>
+    <circle cx="252.8" cy="127.0" r="3.6" fill="#FAF6EF" stroke="#1A1410" stroke-width="0.85"/>
+    <text x="266" y="129.5" text-anchor="end" fill="#7A6B5E" font-size="6.8" font-weight="700">D</text>
+    <line x1="34" y1="139" x2="266" y2="139" stroke="#C5B4A0" stroke-width="0.7"/>
+    <text x="34" y="155" fill="#5C4E43" font-size="7.2" font-weight="700" letter-spacing="0.8">ROASTED ON:</text>
+    <line x1="98" y1="156" x2="266" y2="156" stroke="#C5B4A0" stroke-width="0.75" stroke-dasharray="2 1.5"/>
+
+    <text x="150" y="176" text-anchor="middle" fill="#1A1410" font-size="7.6" font-weight="700" letter-spacing="0.85">
+      WHOLE BEAN <tspan fill="#B87D3B">&#8226;</tspan> NET WT 340g (12 oz) <tspan fill="#B87D3B">&#8226;</tspan> BURRFECT.CA
+    </text>
+  </g>
+</svg>
