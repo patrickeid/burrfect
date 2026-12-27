@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getDb, hashPassword, hashResetToken } from '@/lib/db';
-import { createSession } from '@/lib/auth';
+import { destroySession } from '@/lib/auth';
 import { validatePasswordComplexity } from '@/lib/password';
 import { getLocaleFromCookies } from '@/i18n';
 
@@ -86,15 +86,15 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       'write'
     );
 
-    // Automatically sign the user into a fresh session
-    await createSession(userId, cookies);
+    // Clear any existing session cookie so the user signs in fresh with their new password
+    await destroySession(cookies);
 
     return new Response(
       JSON.stringify({
         ok: true,
         message: isFr
-          ? 'Votre mot de passe a été mis à jour.'
-          : 'Your password has been updated.',
+          ? 'Votre mot de passe a été mis à jour. Veuillez vous connecter.'
+          : 'Your password has been updated. Please sign in.',
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );

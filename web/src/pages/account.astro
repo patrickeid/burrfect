@@ -192,8 +192,8 @@ if (user) {
                 </h2>
                 <p style="font-size:0.9rem;color:var(--ink-secondary);margin-bottom:18px;">
                   {isFr
-                    ? 'Entrez votre nouveau mot de passe ci-dessous. Toutes vos sessions précédentes seront fermées et vous serez connecté automatiquement.'
-                    : 'Enter your new password below. All previous sessions will be signed out and you will be signed in automatically.'}
+                    ? 'Entrez votre nouveau mot de passe ci-dessous. Toutes vos sessions précédentes seront fermées et vous pourrez ensuite vous connecter.'
+                    : 'Enter your new password below. All previous sessions will be signed out, then you will be redirected to sign in.'}
                 </p>
 
                 <div id="reset-feedback"></div>
@@ -266,7 +266,7 @@ if (user) {
                     <span id="reset-password-match" class="pw-match-hint" aria-live="polite"></span>
                   </div>
                   <button type="submit" id="reset-submit-btn" class="btn btn-primary" style="width:100%;">
-                    {isFr ? 'Mettre à jour et me connecter' : 'Update Password & Sign In'}
+                    {isFr ? 'Mettre à jour le mot de passe' : 'Update Password'}
                   </button>
                   <div style="text-align:center;margin-top:14px;">
                     <a href="/account" class="auth-inline-link">
@@ -281,6 +281,14 @@ if (user) {
                   <button type="button" class="auth-tab active" data-tab="login">{t.account.signInTab}</button>
                   <button type="button" class="auth-tab" data-tab="register">{t.account.registerTab}</button>
                 </div>
+
+                {resetDoneParam && (
+                  <div class="alert alert-success" style="margin-bottom:14px;">
+                    {isFr
+                      ? 'Votre mot de passe a été mis à jour. Veuillez vous connecter avec votre nouveau mot de passe.'
+                      : 'Your password has been updated. Please sign in with your new password.'}
+                  </div>
+                )}
 
                 {resetTokenState === 'invalid' && (
                   <div class="alert alert-error" style="margin-bottom:14px;">
