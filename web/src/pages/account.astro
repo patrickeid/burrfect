@@ -17,8 +17,13 @@ const recentOrderParam = Astro.url.searchParams.get('order');
 const checkoutStatusParam = Astro.url.searchParams.get('checkout');
 const resetTokenParam = Astro.url.searchParams.get('reset')?.trim() || '';
 const resetDoneParam = Astro.url.searchParams.get('reset_done') === '1';
+const registeredParam = Astro.url.searchParams.get('registered') === '1';
+const verifyTokenParam = Astro.url.searchParams.get('verify')?.trim() || '';
+let prefillEmailParam = Astro.url.searchParams.get('email')?.trim() || '';
 
 let resetTokenState: 'none' | 'valid' | 'invalid' = 'none';
+let verifyState: 'none' | 'verified' | 'invalid' = 'none';
+
 if (!user && resetTokenParam) {
   const db = await getDb();
   const tokenRes = await db.execute({
@@ -31,6 +36,50 @@ if (!user && resetTokenParam) {
     !row.used_at &&
     new Date(String(row.expires_at)).getTime() > Date.now();
   resetTokenState = valid ? 'valid' : 'invalid';
+}
+
+if (!user && verifyTokenParam) {
+  const db = await getDb();
+  const vHash = hashResetToken(verifyTokenParam);
+  const vRes = await db.execute({
+    sql: `SELECT t.token_hash, t.user_id, t.expires_at, t.used_at, u.email
+          FROM email_verification_tokens t
+          JOIN users u ON u.id = t.user_id
+          WHERE t.token_hash = ?`,
+    args: [vHash],
+  });
+  const vRow = vRes.rows[0];
+  const vValid =
+    Boolean(vRow) &&
+    !vRow.used_at &&
+    new Date(String(vRow.expires_at)).getTime() > Date.now();
+
+  if (vValid && vRow) {
+    const uid = Number(vRow.user_id);
+    await db.batch(
+      [
+        {
+          sql: 'UPDATE users SET email_verified = 1 WHERE id = ?',
+          args: [uid],
+        },
+        {
+          sql: "UPDATE email_verification_tokens SET used_at = datetime('now') WHERE token_hash = ?",
+          args: [vHash],
+        },
+        {
+          sql: 'DELETE FROM email_verification_tokens WHERE user_id = ? AND used_at IS NULL',
+          args: [uid],
+        },
+      ],
+      'write'
+    );
+    verifyState = 'verified';
+    if (!prefillEmailParam && vRow.email) {
+      prefillEmailParam = String(vRow.email);
+    }
+  } else {
+    verifyState = 'invalid';
+  }
 }
 
 const ORDER_STATUS_META: Record<string, { label: string; badgeClass: string }> = {
@@ -282,6 +331,52 @@ if (user) {
                   <button type="button" class="auth-tab" data-tab="register">{t.account.registerTab}</button>
                 </div>
 
+                {verifyState === 'verified' && (
+                  <div class="alert alert-success" style="margin-bottom:14px;">
+                    {isFr
+                      ? 'Adresse courriel vérifiée ! Vous pouvez maintenant vous connecter avec votre mot de passe.'
+                      : 'Email verified! You can now sign in with your password.'}
+                  </div>
+                )}
+
+                {verifyState === 'invalid' && (
+                  <div class="alert alert-error" style="margin-bottom:14px;">
+                    <div>
+                      {isFr
+                        ? 'Ce lien de vérification est invalide ou a expiré (limite de 24 heures).'
+                        : 'This verification link is invalid or has expired (24-hour limit).'}
+                    </div>
+                    <button
+                      type="button"
+                      class="auth-inline-link js-resend-verify"
+                      data-email={prefillEmailParam}
+                      style="margin-top:6px;display:inline-block;"
+                    >
+                      {isFr ? 'Renvoyer le courriel de vérification' : 'Resend verification email'}
+                    </button>
+                  </div>
+                )}
+
+                {registeredParam && verifyState === 'none' && (
+                  <div class="alert alert-success" style="margin-bottom:14px;">
+                    <div>
+                      {isFr
+                        ? 'Compte créé ! Vérifiez votre boîte de réception et cliquez sur le lien de confirmation avant de vous connecter.'
+                        : 'Account created! Please check your inbox and click the verification link before signing in.'}
+                    </div>
+                    {prefillEmailParam && (
+                      <button
+                        type="button"
+                        class="auth-inline-link js-resend-verify"
+                        data-email={prefillEmailParam}
+                        style="margin-top:6px;display:inline-block;"
+                      >
+                        {isFr ? 'Vous ne l’avez pas reçu ? Renvoyer le lien' : "Didn't receive it? Resend verification email"}
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 {resetDoneParam && (
                   <div class="alert alert-success" style="margin-bottom:14px;">
                     {isFr
@@ -308,7 +403,7 @@ if (user) {
                 >
                   <div class="form-group">
                     <label for="login-email">{isFr ? 'Adresse courriel' : 'Email Address'}</label>
-                    <input id="login-email" type="email" class="input" placeholder={isFr ? 'vous@exemple.ca' : 'you@example.com'} required autocomplete="email" />
+                    <input id="login-email" type="email" class="input" value={prefillEmailParam} placeholder={isFr ? 'vous@exemple.ca' : 'you@example.com'} required autocomplete="email" />
                   </div>
                   <div class="form-group">
                     <div class="label-row">
@@ -935,6 +1030,44 @@ if (user) {
       });
     }
 
+    // Resend Verification Email helper (used by banners & unverified login error)
+    const triggerResendVerification = async (emailVal, triggerBtn) => {
+      const targetEmail = (emailVal || document.getElementById('login-email')?.value || '').trim();
+      if (!targetEmail) {
+        if (feedback) {
+          feedback.innerHTML = `<div class="alert alert-error">${pageIsFr ? 'Entrez votre adresse courriel ci-dessous puis cliquez sur Renvoyer.' : 'Enter your email address below, then click Resend.'}</div>`;
+        }
+        document.getElementById('login-email')?.focus();
+        return;
+      }
+      if (triggerBtn) triggerBtn.disabled = true;
+      try {
+        const resp = await fetch('/api/auth/resend-verification', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: targetEmail }),
+        });
+        const data = await resp.json();
+        if (feedback) {
+          feedback.innerHTML = resp.ok
+            ? `<div class="alert alert-success">${data.message}</div>`
+            : `<div class="alert alert-error">${data.error}</div>`;
+        }
+      } catch {
+        if (feedback) {
+          feedback.innerHTML = `<div class="alert alert-error">${pageIsFr ? 'Erreur réseau. Veuillez réessayer.' : 'Network error. Please try again.'}</div>`;
+        }
+      } finally {
+        if (triggerBtn) triggerBtn.disabled = false;
+      }
+    };
+
+    document.addEventListener('click', (e) => {
+      const btn = e.target?.closest?.('.js-resend-verify');
+      if (!btn) return;
+      triggerResendVerification(btn.getAttribute('data-email') || '', btn);
+    });
+
     // Sign In
     loginForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -951,7 +1084,15 @@ if (user) {
       if (resp.ok) {
         window.location.href = '/account';
       } else if (feedback) {
-        feedback.innerHTML = `<div class="alert alert-error">${data.error}</div>`;
+        if (data.needsVerification) {
+          const resendLabel = pageIsFr
+            ? 'Renvoyer le courriel de vérification'
+            : 'Resend verification email';
+          const safeEmail = String(data.email || email || '').replace(/"/g, '&quot;');
+          feedback.innerHTML = `<div class="alert alert-error"><div>${data.error}</div><button type="button" class="auth-inline-link js-resend-verify" data-email="${safeEmail}" style="margin-top:6px;display:inline-block;">${resendLabel}</button></div>`;
+        } else {
+          feedback.innerHTML = `<div class="alert alert-error">${data.error}</div>`;
+        }
       }
     });
 
@@ -1054,7 +1195,8 @@ if (user) {
         });
         const data = await resp.json();
         if (resp.ok) {
-          window.location.href = '/account';
+          const emailParam = payload.email ? `&email=${encodeURIComponent(payload.email)}` : '';
+          window.location.href = `/account?registered=1${emailParam}`;
           return;
         }
         if (feedback) {

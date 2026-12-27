@@ -1,8 +1,21 @@
+import crypto from 'node:crypto';
 import type { APIRoute } from 'astro';
-import { getDb, hashPassword } from '@/lib/db';
-import { createSession } from '@/lib/auth';
+import { getDb, hashPassword, hashResetToken } from '@/lib/db';
+import { sendEmailVerificationEmail } from '@/lib/email';
 import { validatePasswordComplexity } from '@/lib/password';
 import { getLocaleFromCookies } from '@/i18n';
+
+const VERIFY_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+function resolveSiteOrigin(requestUrl: string): string {
+  const configured = (process.env.PUBLIC_SITE_URL || import.meta.env?.PUBLIC_SITE_URL || '').trim();
+  if (configured) return configured.replace(/\/+$/, '');
+  try {
+    return new URL(requestUrl).origin;
+  } catch {
+    return 'https://www.burrfect.ca';
+  }
+}
 
 export const POST: APIRoute = async ({ request, cookies }) => {
   const locale = getLocaleFromCookies(cookies);
@@ -57,23 +70,43 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     }
 
     const res = await db.execute({
-      sql: 'INSERT INTO users (first_name, last_name, email, phone, password_hash) VALUES (?, ?, ?, ?, ?)',
+      sql: 'INSERT INTO users (first_name, last_name, email, phone, password_hash, email_verified) VALUES (?, ?, ?, ?, ?, 0)',
       args: [firstName, lastName, email, phone, hashPassword(password)],
     });
 
     const userId = Number(res.lastInsertRowid);
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = hashResetToken(rawToken);
+    const expiresAt = new Date(Date.now() + VERIFY_TOKEN_TTL_MS).toISOString();
 
-    // Link any prior guest orders placed with this email to the new account
-    await db.execute({
-      sql: 'UPDATE orders SET user_id = ? WHERE lower(customer_email) = ? AND user_id IS NULL',
-      args: [userId, email],
+    // Link any prior guest orders and store 24h single-use verification token hash
+    await db.batch(
+      [
+        {
+          sql: 'UPDATE orders SET user_id = ? WHERE lower(customer_email) = ? AND user_id IS NULL',
+          args: [userId, email],
+        },
+        {
+          sql: 'INSERT INTO email_verification_tokens (token_hash, user_id, expires_at) VALUES (?, ?, ?)',
+          args: [tokenHash, userId, expiresAt],
+        },
+      ],
+      'write'
+    );
+
+    const origin = resolveSiteOrigin(request.url);
+    const verifyUrl = `${origin}/account?verify=${encodeURIComponent(rawToken)}`;
+    await sendEmailVerificationEmail({
+      customerEmail: email,
+      customerName: `${firstName} ${lastName}`.trim(),
+      verifyUrl,
+      locale,
     });
-
-    await createSession(userId, cookies);
 
     return new Response(
       JSON.stringify({
         ok: true,
+        requiresVerification: true,
         user: { id: userId, firstName, lastName, email, phone },
       }),
       { status: 201, headers: { 'Content-Type': 'application/json' } }

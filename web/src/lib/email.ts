@@ -603,3 +603,88 @@ export async function sendPasswordResetEmail(
   }
   return result;
 }
+
+export interface EmailVerificationInput {
+  customerEmail: string;
+  customerName: string;
+  verifyUrl: string;
+  locale?: 'en' | 'fr';
+}
+
+export async function sendEmailVerificationEmail(
+  input: EmailVerificationInput
+): Promise<EmailSendResult> {
+  const isFr = input.locale === 'fr';
+  const firstName =
+    (input.customerName || '').trim().split(/\s+/)[0] || (isFr ? 'amateur de café' : 'Coffee Lover');
+
+  const bodyHtml = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#FFFFFF;border:1px solid #E5DBCD;border-radius:10px;">
+      <tr>
+        <td style="padding:22px 20px;text-align:center;">
+          <a href="${escapeHtml(input.verifyUrl)}" style="display:inline-block;background-color:#008B8B;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:15px;padding:13px 26px;border-radius:999px;">
+            ${isFr ? 'Vérifier mon adresse courriel' : 'Verify My Email Address'}
+          </a>
+          <p style="margin:16px 0 0;font-size:12px;line-height:1.55;color:#63564B;">
+            ${
+              isFr
+                ? 'Ce lien à usage unique expire dans <strong>24 heures</strong>. Une fois votre adresse vérifiée, vous pourrez vous connecter à votre compte BurrFect.'
+                : 'This one-time link expires in <strong>24 hours</strong>. Once verified, you can sign in to your BurrFect account.'
+            }
+          </p>
+          <p style="margin:12px 0 0;font-size:11px;line-height:1.5;color:#7E7064;word-break:break-all;">
+            ${isFr ? 'Ou copiez ce lien dans votre navigateur :' : 'Or copy this link into your browser:'}<br />
+            <a href="${escapeHtml(input.verifyUrl)}" style="color:#008B8B;">${escapeHtml(input.verifyUrl)}</a>
+          </p>
+        </td>
+      </tr>
+    </table>`;
+
+  const htmlContent = renderEmailShell({
+    preheader: isFr
+      ? 'Confirmez votre adresse courriel pour activer votre compte BurrFect.'
+      : 'Confirm your email address to activate your BurrFect account.',
+    badgeText: isFr ? 'Vérification · 24 h' : 'Email Verification · 24h',
+    badgeBg: '#E6F5F5',
+    badgeColor: '#006B6B',
+    heading: isFr ? 'Bienvenue chez BurrFect !' : 'Welcome to BurrFect!',
+    introHtml: isFr
+      ? `Bonjour ${escapeHtml(firstName)}, merci d’avoir créé votre compte BurrFect Coffee Roasters. Cliquez sur le bouton ci-dessous pour vérifier votre adresse courriel avant votre première connexion.`
+      : `Hi ${escapeHtml(firstName)}, thanks for creating a BurrFect Coffee Roasters account. Click the button below to verify your email address before signing in.`,
+    bodyHtml,
+  });
+
+  const textLines = isFr
+    ? [
+        'BURRFECT COFFEE ROASTERS — VÉRIFICATION DE COURRIEL',
+        '',
+        `Bonjour ${firstName},`,
+        'Cliquez sur le lien ci-dessous pour vérifier votre adresse courriel (valide 24 heures, usage unique) :',
+        input.verifyUrl,
+        '',
+        'Une fois vérifié, vous pourrez vous connecter à www.burrfect.ca/account.',
+      ]
+    : [
+        'BURRFECT COFFEE ROASTERS — VERIFY YOUR EMAIL',
+        '',
+        `Hi ${firstName},`,
+        'Click the link below to verify your email address (valid for 24 hours, single-use):',
+        input.verifyUrl,
+        '',
+        'Once verified, you can sign in at www.burrfect.ca/account.',
+      ];
+
+  const result = await sendViaBrevo({
+    to: [{ email: input.customerEmail, name: input.customerName || undefined }],
+    subject: isFr
+      ? 'Vérifiez votre adresse courriel — BurrFect Coffee Roasters'
+      : 'Verify your email — BurrFect Coffee Roasters',
+    htmlContent,
+    textContent: textLines.join('\n'),
+  });
+
+  if (result.skipped) {
+    console.info(`[BurrFect Dev] Email verification link for ${input.customerEmail}: ${input.verifyUrl}`);
+  }
+  return result;
+}

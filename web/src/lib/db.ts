@@ -13,6 +13,7 @@ export interface UserRow {
   phone: string;
   password_hash: string;
   stripe_customer_id?: string | null;
+  email_verified?: number;
   created_at: string;
 }
 
@@ -237,6 +238,14 @@ async function initDb(): Promise<Client> {
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )`,
+      `CREATE TABLE IF NOT EXISTS email_verification_tokens (
+        token_hash TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        expires_at TEXT NOT NULL,
+        used_at TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )`,
     ],
     'write'
   );
@@ -273,6 +282,9 @@ async function migrateSchema(db: Client): Promise<void> {
   const userCols = new Set(userInfo.rows.map((r) => String(r.name)));
   if (!userCols.has('stripe_customer_id')) {
     await db.execute('ALTER TABLE users ADD COLUMN stripe_customer_id TEXT');
+  }
+  if (!userCols.has('email_verified')) {
+    await db.execute('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1');
   }
 
   const subCols = new Set(subInfo.rows.map((r) => String(r.name)));
