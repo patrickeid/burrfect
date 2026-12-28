@@ -299,7 +299,7 @@ export const fr: Dictionary = {
       roasterNote:
         'Développé uniformément en torréfaction moyenne pour une crema sirupeuse sans amertume. Repos de 5 à 7 jours conseillé pour un espresso optimal.',
       brewRecommendation: '18 g en entrée → 36 g en 28 secondes à 93 °C, ou cafetière filtre 1:15.',
-      accentColor: '#6F4E37',
+      accentColor: '#4A3224',
       bagCode: 'HN-01',
       image: '/images/Back_1.jpeg',
     },
@@ -329,7 +329,7 @@ export const fr: Dictionary = {
       roasterNote:
         'Le développement léger-moyen préserve les arômes fruités et la douceur naturelle. Exceptionnel sur meules plates en V60 et en espresso moderne.',
       brewRecommendation: 'Ratio 1:16 (20 g de café pour 320 ml d’eau à 93 °C), temps d’infusion 2:45.',
-      accentColor: '#A63A32',
+      accentColor: '#C45B2C',
       bagCode: 'ET-02',
       image: '/images/Back_2.jpg',
     },
@@ -361,7 +361,7 @@ export const fr: Dictionary = {
       roasterNote:
         'Un café d’une polyvalence remarquable : la torréfaction moyenne met en valeur un corps sucré à la cassonade tout en conservant une vive pointe de grenade.',
       brewRecommendation: 'Aussi équilibré en presse française (1:15) qu’en cafetière filtre ou espresso latté.',
-      accentColor: '#9E532E',
+      accentColor: '#C45B2C',
       bagCode: 'MX-03',
       image: '/images/Back_3.jpg',
     },
@@ -423,7 +423,7 @@ export const fr: Dictionary = {
       roasterNote:
         'Notes de noix et de cacao, texture beurrée, douceur de caramel tendre, acidité moyenne et finale nette. Idéal pour l’espresso et la cafetière Moka.',
       brewRecommendation: '18 g → 36 g en 27–30 secondes en espresso, ou cafetière italienne Moka.',
-      accentColor: '#6F4E37',
+      accentColor: '#4A3224',
       bagCode: 'PE-05',
       image: '/images/Back_1.jpeg',
     },
@@ -453,7 +453,7 @@ export const fr: Dictionary = {
       roasterNote:
         'Notes vives de fraise, pêche, melon miel, goyave et fleur d’oranger portées par un corps crémeux, une acidité d’agrumes lumineuse et une finale délicate. Idéal en V60, filtre et AeroPress.',
       brewRecommendation: 'V60 1:16 (18 g pour 290 ml à 94 °C) ou AeroPress inversé.',
-      accentColor: '#A63A32',
+      accentColor: '#A45A58',
       bagCode: 'ET-06',
       image: '/images/Back_2.jpg',
     },
@@ -485,7 +485,7 @@ export const fr: Dictionary = {
       roasterNote:
         'Un profil moyen équilibré qui révèle chocolat profond, fruits secs sucrés et notes de sucre d’orge, performant autant en filtre qu’en espresso.',
       brewRecommendation: 'Filtre 1:15,5 ou espresso 18 g → 38 g à 93 °C.',
-      accentColor: '#9E532E',
+      accentColor: '#B87D3B',
       bagCode: 'GT-07',
       image: '/images/Back_3.jpg',
     },
@@ -516,7 +516,7 @@ export const fr: Dictionary = {
       roasterNote:
         'Chocolat riche et caramel chaleureux équilibrés par la camomille florale et le miel doré. Structuré et doux en filtre comme en espresso.',
       brewRecommendation: 'Kalita Wave ou Chemex 1:16 à 93 °C, ou espresso équilibré 1:2.',
-      accentColor: '#B87D3B',
+      accentColor: '#556B4E',
       bagCode: 'GT-08',
       image: '/images/Back_2.jpg',
     },
@@ -547,7 +547,7 @@ export const fr: Dictionary = {
       roasterNote:
         'Acidité vive d’agrumes et douceur juteuse de fruits rouges ancrées par une finale souple au chocolat au lait et chocolat noir.',
       brewRecommendation: 'V60 ou cafetière filtre 1:16 à 93 °C, ou espresso sirupeux 18 g → 38 g.',
-      accentColor: '#9E532E',
+      accentColor: '#C45B2C',
       bagCode: 'CO-09',
       image: '/images/Back_1.jpeg',
     },
@@ -578,7 +578,7 @@ export const fr: Dictionary = {
       roasterNote:
         'Corps moyen velouté aux notes de noix grillées, chocolat au lait crémeux et caramel doux — faible acidité, parfait pour l’espresso et le flat white.',
       brewRecommendation: '18,5 g → 36 g en 27–30 secondes à 92 °C ; exceptionnel en cortado et flat white.',
-      accentColor: '#6F4E37',
+      accentColor: '#4A3224',
       bagCode: 'BR-10',
       image: '/images/Back_3.jpg',
     },
@@ -607,7 +607,7 @@ export const fr: Dictionary = {
       roasterNote:
         'Chaque micro-lot saisonnier est dégusté et libéré en très petites quantités à l’arrivée de nouvelles récoltes vertes. Inscrivez-vous ci-dessous pour être informé en premier.',
       brewRecommendation: 'Idéal en V60, Chemex ou filtre glacé.',
-      accentColor: '#7A3548',
+      accentColor: '#B59B6D',
       bagCode: 'SL-S1',
       image: '/images/Back_1.jpeg',
     },

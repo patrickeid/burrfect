@@ -3,7 +3,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="4.0in" height="2.75in" viewBox="0 0 288 198" role="img" aria-label="BurrFect Cotton Origin Card - ethiopia-yirgacheffe-aricha">
   <rect x="0" y="0" width="288" height="198" fill="#FAF6EF"/>
   <!-- Full-bleed Left Vertical Flavor-Family Accent Bar -->
-  <rect x="0" y="0" width="21" height="198" fill="#A63A32"/>
+  <rect x="0" y="0" width="21" height="198" fill="#C45B2C"/>
 
   <g font-family="Helvetica, Arial, sans-serif">
     <text x="34" y="31" fill="#5C4E43" font-size="6.8" font-weight="700" letter-spacing="1.1">SINGLE ORIGIN</text>
@@ -32,7 +32,7 @@
     <line x1="98" y1="156" x2="266" y2="156" stroke="#C5B4A0" stroke-width="0.75" stroke-dasharray="2 1.5"/>
 
     <text x="150" y="176" text-anchor="middle" fill="#1A1410" font-size="7.6" font-weight="700" letter-spacing="0.85">
-      WHOLE BEAN <tspan fill="#A63A32">&#8226;</tspan> NET WT 340g (12 oz) <tspan fill="#A63A32">&#8226;</tspan> BURRFECT.CA
+      WHOLE BEAN <tspan fill="#C45B2C">&#8226;</tspan> NET WT 340g (12 oz) <tspan fill="#C45B2C">&#8226;</tspan> BURRFECT.CA
     </text>
   </g>
 </svg>
