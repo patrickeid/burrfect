@@ -72,17 +72,9 @@ const interacEmail = getInteracEmail();
           <!-- Step 2 -->
           <div class="builder-card">
             <h2>{t.subscribe.step2}</h2>
-            <div class="grid-2">
+            <div class="grid-2" style="align-items:end;">
               <div class="form-group" style="margin-bottom:0;">
-                <label for="sub-grind">Grind Preference</label>
-                <select id="sub-grind" class="input">
-                  {t.shop.grinds.map((g) => (
-                    <option value={g.id}>{g.label}</option>
-                  ))}
-                </select>
-              </div>
-              <div class="form-group" style="margin-bottom:0;">
-                <label for="sub-bags">340g Bags per Delivery</label>
+                <label for="sub-bags">{isFr ? 'Sacs de 340 g par livraison' : '340g Bags per Delivery'}</label>
                 <select id="sub-bags" class="input">
                   <option value="1">1 Bag (340g — ~22 cups)</option>
                   <option value="2">2 Bags (680g — ~44 cups)</option>
@@ -91,6 +83,13 @@ const interacEmail = getInteracEmail();
                   <option value="5">5 Bags (1.70kg — Studio Pack)</option>
                   <option value="6">6 Bags (2.04kg — Free Shipping)</option>
                 </select>
+              </div>
+              <div class="sub-whole-bean-note">
+                <span class="sub-whole-bean-dot" aria-hidden="true"></span>
+                <div>
+                  <strong>{isFr ? 'Grains entiers uniquement' : 'Whole Roasted Beans Only'}</strong>
+                  <span>{isFr ? 'Tous nos abonnements sont expédiés en grains entiers pour préserver les arômes.' : 'All subscriptions ship as whole roasted beans to preserve peak aroma.'}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -273,7 +272,6 @@ const interacEmail = getInteracEmail();
 
     const roastLabels = document.querySelectorAll('.roast-option');
     const freqLabels = document.querySelectorAll('.freq-option');
-    const grindEl = document.getElementById('sub-grind');
     const bagsEl = document.getElementById('sub-bags');
     const addrEl = document.getElementById('sub-shipping-addr');
     const pickupNoteEl = document.getElementById('sub-pickup-note');
@@ -295,7 +293,7 @@ const interacEmail = getInteracEmail();
         name: roastCard?.dataset.name || 'Honduras — El Izote',
         regularCents: Number(roastCard?.dataset.regular || 2200),
         subCents: Number(roastCard?.dataset.sub || 1980),
-        grindType: grindEl?.value || 'whole-bean',
+        grindType: 'whole-bean',
         quantity: Number(bagsEl?.value || 1),
         frequency: checkedFreq?.value || 'monthly',
         fulfillmentMethod,
@@ -380,7 +378,6 @@ const interacEmail = getInteracEmail();
       })
     );
     document.querySelectorAll('input[name="subPayment"]').forEach((r) => r.addEventListener('change', syncSummary));
-    grindEl?.addEventListener('change', syncSummary);
     bagsEl?.addEventListener('change', syncSummary);
 
     document.getElementById('sub-add-cart-btn')?.addEventListener('click', () => {
@@ -549,6 +546,39 @@ const interacEmail = getInteracEmail();
   .builder-card h2 {
     font-size: 1.45rem;
     margin-bottom: 18px;
+  }
+
+  .sub-whole-bean-note {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--bg-oat);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    min-height: 46px;
+  }
+
+  .sub-whole-bean-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--accent-copper);
+    flex-shrink: 0;
+  }
+
+  .sub-whole-bean-note strong {
+    display: block;
+    font-size: 0.86rem;
+    color: var(--ink-primary);
+    line-height: 1.25;
+  }
+
+  .sub-whole-bean-note span {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--ink-secondary);
+    line-height: 1.35;
   }
 
   .roast-picker-grid {

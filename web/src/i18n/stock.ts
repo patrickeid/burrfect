@@ -16,7 +16,6 @@ export const PRODUCT_STOCK_STATUS: Record<string, StockStatus> = {
   'colombia-huila-supremo': 'in_stock',
   'brazil-cerrado': 'in_stock',
   'kenya-nyeri-seasonal': 'out_of_stock',
-  'flat-burr-grinder-gear': 'in_stock',
 };
 
 export function getProductStockStatus(slug: string): StockStatus {

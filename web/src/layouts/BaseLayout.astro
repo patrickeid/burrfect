@@ -150,8 +150,7 @@ const pageDesc = description ?? t.brand.shortDesc;
             <ul class="footer-links">
               <li><a href="/brew-guides">Six Brew Guides &amp; Calculator</a></li>
               <li><a href="/about">Our Story &amp; Craft</a></li>
-              <li><a href="/about#faq">Shipping &amp; Grind FAQ</a></li>
-              <li><a href="/shop/flat-burr-grinder-gear">Flat-Burr Grinders &amp; Gear</a></li>
+              <li><a href="/about#faq">Shipping &amp; Brewing FAQ</a></li>
             </ul>
           </div>
 
@@ -702,18 +701,15 @@ const pageDesc = description ?? t.brand.shortDesc;
           });
         });
 
-        // Quick-add buttons on cards & Curated Bundle add buttons
+        // Quick-add buttons on cards & Curated Bundle add buttons (Whole Bean Only)
         document.addEventListener('click', (e) => {
           const bundleBtn = e.target.closest('.js-add-bundle');
           if (bundleBtn) {
-            const selectId = bundleBtn.getAttribute('data-grind-select');
-            const selectEl = selectId ? document.getElementById(selectId) : null;
-            const grindType = selectEl?.value || 'whole-bean';
             addItem({
               slug: bundleBtn.getAttribute('data-slug'),
               name: bundleBtn.getAttribute('data-name'),
               bagSize: bundleBtn.getAttribute('data-bag-size') || '3 × 340g',
-              grindType,
+              grindType: 'whole-bean',
               purchaseType: 'one_time',
               frequency: null,
               unitPriceCents: Number(bundleBtn.getAttribute('data-price')),

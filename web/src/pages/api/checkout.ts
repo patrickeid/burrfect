@@ -27,7 +27,6 @@ interface CheckoutItemInput {
   quantity?: number;
 }
 
-const VALID_GRINDS = new Set(['whole-bean', 'espresso', 'pourover', 'drip', 'french-press']);
 const VALID_FREQS = new Set(['monthly', 'biweekly', 'weekly']);
 
 export const POST: APIRoute = async ({ request, cookies }) => {
@@ -86,7 +85,8 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
     for (const item of rawItems) {
       const slug = String(item.slug ?? '');
-      const grindType = VALID_GRINDS.has(String(item.grindType)) ? String(item.grindType) : 'whole-bean';
+      // BurrFect sells whole roasted beans exclusively
+      const grindType = 'whole-bean';
       const quantity = Math.max(1, Math.min(20, Math.floor(Number(item.quantity) || 1)));
 
       const product = getProductBySlug(slug);

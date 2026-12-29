@@ -4,7 +4,6 @@ import { getSessionUser } from '@/lib/auth';
 
 const VALID_STATUSES = new Set(['active', 'paused', 'cancelled']);
 const VALID_FREQS = new Set(['monthly', 'biweekly', 'weekly']);
-const VALID_GRINDS = new Set(['whole-bean', 'espresso', 'pourover', 'drip', 'french-press']);
 
 export const PATCH: APIRoute = async ({ params, request, cookies }) => {
   const user = await getSessionUser(cookies);
@@ -45,10 +44,7 @@ export const PATCH: APIRoute = async ({ params, request, cookies }) => {
       body.frequency && VALID_FREQS.has(body.frequency)
         ? String(body.frequency)
         : String(existing.frequency);
-    const nextGrind =
-      body.grindType && VALID_GRINDS.has(body.grindType)
-        ? String(body.grindType)
-        : String(existing.grind_type);
+    const nextGrind = 'whole-bean';
     const nextRoastDate =
       nextStatus === 'active' &&
       (String(existing.status) !== 'active' || nextFreq !== String(existing.frequency))

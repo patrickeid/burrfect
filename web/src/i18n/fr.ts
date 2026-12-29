@@ -49,7 +49,7 @@ export const fr: Dictionary = {
     subBannerEyebrow: 'Club Café Mensuel 340 g',
     subBannerTitle: 'Ne manquez jamais de grains à fraîcheur optimale.',
     subBannerBody:
-      'Profitez de 10 % de rabais sur un abonnement flexible de 340 g (plus la livraison gratuite dès que votre commande dépasse 100 $). Choisissez grains entiers ou mouture sur mesure, et mettez en pause à tout moment.',
+      'Profitez de 10 % de rabais sur un abonnement flexible de 340 g en grains entiers (plus la livraison gratuite dès que votre commande dépasse 100 $). Mettez en pause, reprenez ou changez de café en tout temps depuis votre compte.',
     subBannerCta: 'Personnaliser mon abonnement',
     subBannerBullets: [
       'Économisez 10 % sur chaque sac de 340 g',
@@ -100,11 +100,10 @@ export const fr: Dictionary = {
     subtitle:
       'Chaque sac de 340 g est torréfié frais sur commande. Abonnez-vous pour économiser 10 % automatiquement, avec livraison canadienne gratuite dès 100 $.',
     filters: {
-      all: 'Tous les produits',
+      all: 'Tous les cafés',
       espresso: 'Espresso & Moyen',
       filter: 'Filtre & Léger-Moyen',
       seasonal: 'Saisonnier',
-      gear: 'Équipement',
     },
     badges: {
       comingSoon: 'Saisonnier · Bientôt',
@@ -121,22 +120,22 @@ export const fr: Dictionary = {
       eyebrow: 'Économisez · Livraison gratuite',
       title: 'Coffrets dégustation sélectionnés',
       subtitle:
-        'Découvrez plusieurs origines en une seule commande — 340 g par sac, en grains entiers ou fraîchement moulu. Notre coffret Découverte 5 sacs débloque automatiquement la livraison canadienne gratuite (0,00 $).',
+        'Découvrez plusieurs origines en une seule commande — 340 g par sac, en grains entiers torréfiés. Notre coffret Découverte 5 sacs débloque automatiquement la livraison canadienne gratuite (0,00 $).',
       addBundleCta: 'Ajouter le coffret au panier',
       freeShippingBadge: 'Livraison canadienne gratuite incluse',
       includedLabel: 'Cafés 340 g inclus',
-      grindLabel: 'Mouture pour tous les sacs',
+      grindLabel: 'Grains entiers torréfiés',
       savePrefix: 'Économisez',
       regPrefix: 'Rég.',
       viewBundlesCta: 'Voir les coffrets dégustation',
     },
     actions: {
-      viewDetails: 'Choisir mouture',
+      viewDetails: 'Voir & Acheter',
       quickAdd: 'Ajouter 340 g',
       soldOut: 'Épuisé',
       joinWaitlist: 'Liste d’attente',
       notifyMe: 'M’aviser à la sortie',
-      inquireGear: 'Demander le catalogue',
+      inquireGear: 'Nous joindre',
       addToBag: 'Ajouter au panier',
       startMonthlySub: 'S’abonner (10 % de rabais)',
       backToShop: 'Retour à tous les cafés',
@@ -151,11 +150,7 @@ export const fr: Dictionary = {
       quantityLabel: 'Quantité',
     },
     grinds: [
-      { id: 'whole-bean', label: 'Grains entiers (Recommandé)' },
-      { id: 'espresso', label: 'Espresso (Fine)' },
-      { id: 'pourover', label: 'Filtre manuel / V60 (Moyenne-fine)' },
-      { id: 'drip', label: 'Cafetière filtre (Moyenne)' },
-      { id: 'french-press', label: 'Presse française / Infusion à froid (Grossière)' },
+      { id: 'whole-bean', label: 'Grains entiers' },
     ],
     frequencies: [
       { id: 'monthly', label: 'Chaque mois (Recommandé)', short: 'Mensuel' },
@@ -171,9 +166,9 @@ export const fr: Dictionary = {
     eyebrow: 'Torréfactions récurrentes flexibles',
     title: 'Créez votre abonnement café 340 g',
     subtitle:
-      'Choisissez votre origine préférée, votre mouture et votre fréquence, et économisez 10 % automatiquement (livraison gratuite au Canada dès 100 $). Gérez ou mettez en pause en tout temps depuis votre compte.',
+      'Choisissez votre origine préférée en grains entiers et votre fréquence, et économisez 10 % automatiquement (livraison gratuite au Canada dès 100 $). Gérez ou mettez en pause en tout temps depuis votre compte.',
     step1: '1. Choisissez votre café 340 g',
-    step2: '2. Mouture et sacs par livraison',
+    step2: '2. Sacs par livraison (Grains entiers)',
     step3: '3. Fréquence de livraison',
     summaryTitle: 'Résumé de votre abonnement',
     ctaAddCart: 'Ajouter l’abonnement au panier',
@@ -239,12 +234,12 @@ export const fr: Dictionary = {
     eyebrow: 'Cafés · Restaurants · Bureaux',
     title: 'Programme partenaires & vente en gros',
     subtitle:
-      'Vous ouvrez un café ou améliorez votre programme café au bureau ? Nous offrons des sacs de 2 lb et 5 lb torréfiés chaque semaine, du profilage sur mesure, de la formation barista et du soutien pour moulins à meules plates.',
+      'Vous ouvrez un café ou améliorez votre programme café au bureau ? Nous offrons des sacs de 2 lb et 5 lb en grains entiers torréfiés chaque semaine, du profilage sur mesure et de la formation barista.',
     benefits: [
-      'Sacs de gros de 2 lb et 5 lb torréfiés chaque semaine selon votre horaire',
+      'Sacs de gros de 2 lb et 5 lb en grains entiers torréfiés chaque semaine selon votre horaire',
       'Tarification partenaire dédiée avec rabais de volume',
       'Profilage espresso, formation barista et accompagnement en extraction',
-      'Conseils en moulins à meules plates, alignement et entretien d’équipement',
+      'Origines uniques rotatives torréfiées fraîches sur commande',
     ],
     formTitle: 'Demander une trousse d’échantillons',
     submitCta: 'Envoyer la demande',
@@ -611,36 +606,6 @@ export const fr: Dictionary = {
       bagCode: 'SL-S1',
       image: '/images/Back_1.jpeg',
     },
-    {
-      slug: 'flat-burr-grinder-gear',
-      name: 'Moulins à meules plates & équipement',
-      subtitle: 'Meules en acier usiné · Équipement maison et commercial',
-      category: 'gear',
-      status: 'inquiry',
-      stockStatus: getProductStockStatus('flat-burr-grinder-gear'),
-      badge: 'Équipement',
-      origin: 'Programme équipement',
-      region: 'Maison & Café',
-      process: 'Acier usiné 64 mm – 83 mm',
-      elevation: 'Alignement de précision',
-      varietal: 'Meules plates & coniques',
-      roastLevel: 0,
-      roastLabel: 'Vitrine équipement',
-      bagWeight: 'Sur mesure',
-      priceCents: 0,
-      price1kgCents: 0,
-      subscriptionDiscountPct: 0,
-      tastingNotes: ['Granulométrie uniforme', 'Alignement de meules', 'Soutien bar'],
-      description:
-        'La géométrie de mouture représente la moitié de la tasse. Nous conseillons et fournissons des moulins à meules plates et coniques, des meules de rechange usinées et des accessoires d’extraction.',
-      roasterNote:
-        'Décrivez votre volume quotidien et vos méthodes d’infusion via notre formulaire et nous recommanderons le moulin idéal.',
-      brewRecommendation: 'Accompagne parfaitement chaque café d’origine unique BurrFect.',
-      accentColor: '#2B2623',
-      bagCode: 'BF-GR',
-      image: '/images/Compak+K10+Burrs.jpg',
-      secondaryImage: '/images/C0004M135.jpg',
-    },
   ] as Product[],
   bundles: [
     {
@@ -829,12 +794,12 @@ export const fr: Dictionary = {
     {
       question: 'Comment fonctionne l’abonnement mensuel 340 g ?',
       answer:
-        'Choisissez votre café 340 g préféré, votre mouture et votre fréquence (mensuelle, aux 2 semaines ou hebdomadaire) pour économiser 10 % automatiquement. Vous pouvez mettre en pause, reprendre ou annuler en tout temps depuis votre compte.',
+        'Choisissez votre café 340 g préféré en grains entiers et votre fréquence (mensuelle, aux 2 semaines ou hebdomadaire) pour économiser 10 % automatiquement. Vous pouvez mettre en pause, reprendre ou annuler en tout temps depuis votre compte.',
     },
     {
-      question: 'Devrais-je commander en grains entiers ou moulu ?',
+      question: 'Vendez-vous du café en grains entiers ou moulu ?',
       answer:
-        'Nous recommandons toujours les grains entiers avec un moulin à meules plates pour un maximum d’arômes. Si vous n’avez pas encore de moulin, nous moulons frais sur commande juste avant de sceller le sac.',
+        'Nous torréfions et expédions exclusivement des grains entiers torréfiés. Conserver les grains entiers jusqu’au moment de l’infusion préserve leurs arômes volatils, leur douceur et leur fraîcheur maximale.',
     },
     {
       question: 'D’où proviennent les cafés BurrFect ?',
@@ -844,7 +809,7 @@ export const fr: Dictionary = {
     {
       question: 'Fournissez-vous les cafés, restaurants et bureaux ?',
       answer:
-        'Tout à fait. Visitez notre page Café & Gros (dans le pied de page) pour demander une trousse d’échantillons, nos tarifs en sacs de 2 lb/5 lb ou des conseils en moulins à meules plates.',
+        'Tout à fait. Visitez notre page Café & Gros (dans le pied de page) pour demander une trousse d’échantillons, nos tarifs en sacs de 2 lb/5 lb ou du profilage sur mesure.',
     },
   ] as FaqItem[],
 };

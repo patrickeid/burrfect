@@ -19,7 +19,6 @@ const savingsCents = Math.max(0, bundle.regularPriceCents - bundle.priceCents);
 const includedProducts = bundle.includedSlugs
   .map((s) => getProductBySlug(s, locale))
   .filter((p): p is NonNullable<typeof p> => Boolean(p));
-const selectId = `bundle-grind-${bundle.slug}`;
 ---
 
 <article class={`bundle-card ${bundle.freeShippingQualified ? 'bundle-featured' : ''}`}>
@@ -75,13 +74,9 @@ const selectId = `bundle-grind-${bundle.slug}`;
         </span>
       </div>
 
-      <div class="form-group" style="margin-bottom:0;">
-        <label for={selectId} style="font-size:0.78rem;">{t.shop.bundlesSection.grindLabel}</label>
-        <select id={selectId} class="input js-bundle-grind">
-          {t.shop.grinds.map((g) => (
-            <option value={g.id}>{g.label}</option>
-          ))}
-        </select>
+      <div style="font-size:0.8rem;font-weight:600;color:var(--ink-secondary);display:flex;align-items:center;gap:6px;">
+        <span style="width:7px;height:7px;border-radius:999px;background:var(--accent-copper);display:inline-block;" aria-hidden="true"></span>
+        {t.shop.bundlesSection.grindLabel}
       </div>
 
       <button
@@ -92,7 +87,6 @@ const selectId = `bundle-grind-${bundle.slug}`;
         data-name={bundle.name}
         data-bag-size={bundle.bagWeight}
         data-price={bundle.priceCents}
-        data-grind-select={selectId}
       >
         {t.shop.bundlesSection.addBundleCta}
       </button>

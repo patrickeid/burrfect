@@ -159,16 +159,12 @@ const related = applyStockOverrides(
                 </div>
 
                 <div class="form-group" style="margin-bottom:0;">
-                  <label for="pdp-grind">{t.shop.options.grindLabel}</label>
-                  <select id="pdp-grind" class="input">
-                    {t.shop.grinds.map((g) => (
-                      <option value={g.id}>{g.label}</option>
-                    ))}
-                  </select>
+                  <label for="pdp-qty">{t.shop.options.quantityLabel}</label>
+                  <input id="pdp-qty" type="number" class="input" min="1" max="20" value="1" />
                 </div>
               </div>
 
-              <div class="grid-2" style="gap:14px;margin-top:14px;">
+              <div class="grid-2" style="gap:14px;margin-top:14px;align-items:end;">
                 <div class="form-group" id="pdp-freq-wrap" style="margin-bottom:0;">
                   <label for="pdp-frequency">{t.shop.options.frequencyLabel}</label>
                   <select id="pdp-frequency" class="input">
@@ -178,9 +174,12 @@ const related = applyStockOverrides(
                   </select>
                 </div>
 
-                <div class="form-group" style="margin-bottom:0;">
-                  <label for="pdp-qty">{t.shop.options.quantityLabel}</label>
-                  <input id="pdp-qty" type="number" class="input" min="1" max="20" value="1" />
+                <div class="whole-bean-pill">
+                  <span class="whole-bean-dot" aria-hidden="true"></span>
+                  <div>
+                    <strong>{isFr ? 'Grains entiers uniquement' : 'Whole Roasted Beans Only'}</strong>
+                    <span>{isFr ? 'Torréfié frais pour une fraîcheur maximale' : 'Kept whole for peak aroma & freshness'}</span>
+                  </div>
                 </div>
               </div>
 
@@ -311,7 +310,6 @@ const related = applyStockOverrides(
       const s1kg = Number(box.getAttribute('data-sub-1kg'));
 
       const bagSizeEl = document.getElementById('pdp-bag-size');
-      const grindEl = document.getElementById('pdp-grind');
       const freqEl = document.getElementById('pdp-frequency');
       const freqWrap = document.getElementById('pdp-freq-wrap');
       const qtyEl = document.getElementById('pdp-qty');
@@ -369,7 +367,7 @@ const related = applyStockOverrides(
           slug,
           name,
           bagSize: bagSizeEl.value,
-          grindType: grindEl.value,
+          grindType: 'whole-bean',
           purchaseType,
           frequency: purchaseType === 'subscription' ? freqEl.value : null,
           unitPriceCents,
@@ -524,6 +522,39 @@ const related = applyStockOverrides(
     display: block;
     font-size: 0.77rem;
     color: var(--ink-secondary);
+  }
+
+  .whole-bean-pill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 13px;
+    background: var(--bg-oat);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    min-height: 44px;
+  }
+
+  .whole-bean-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--accent-copper);
+    flex-shrink: 0;
+  }
+
+  .whole-bean-pill strong {
+    display: block;
+    font-size: 0.84rem;
+    color: var(--ink-primary);
+    line-height: 1.2;
+  }
+
+  .whole-bean-pill span {
+    display: block;
+    font-size: 0.73rem;
+    color: var(--ink-secondary);
+    line-height: 1.3;
   }
 
   .spec-grid {

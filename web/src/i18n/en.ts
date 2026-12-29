@@ -118,7 +118,7 @@ export const en = {
     subBannerEyebrow: 'Monthly 340g Coffee Club',
     subBannerTitle: 'Never Run Low on Peak-Freshness Beans.',
     subBannerBody:
-      'Lock in 10% savings on a flexible 340g subscription (plus free shipping whenever your order exceeds $100). Choose whole bean or custom ground for your brewer, and pause or adjust anytime from your account dashboard.',
+      'Lock in 10% savings on a flexible 340g whole-bean subscription (plus free shipping whenever your order exceeds $100). Pause, resume, or swap roasts anytime from your account dashboard.',
     subBannerCta: 'Customize Your Subscription',
     subBannerBullets: [
       'Save 10% on every 340g bag',
@@ -169,11 +169,10 @@ export const en = {
     subtitle:
       'Every 340g bag is roasted fresh to order. Subscribe monthly to save 10% automatically, and enjoy free Canadian shipping on orders over $100.',
     filters: {
-      all: 'All Items',
+      all: 'All Coffees',
       espresso: 'Espresso & Medium',
       filter: 'Filter & Light-Med',
       seasonal: 'Seasonal',
-      gear: 'Gear',
     },
     badges: {
       comingSoon: 'Seasonal / Coming Soon',
@@ -190,22 +189,22 @@ export const en = {
       eyebrow: 'Save More · Unlock Free Shipping',
       title: 'Curated Tasting Bundles',
       subtitle:
-        'Explore multiple single-origin harvests in one order — 340g per bag, whole bean or freshly ground to order. Our 5-Bag Discovery Box automatically unlocks $0.00 Free Canadian Shipping.',
+        'Explore multiple single-origin harvests in one order — 340g per bag, whole roasted beans. Our 5-Bag Discovery Box automatically unlocks $0.00 Free Canadian Shipping.',
       addBundleCta: 'Add Bundle to Bag',
       freeShippingBadge: 'Unlocks Free Canadian Shipping',
       includedLabel: 'Included 340g Roasts',
-      grindLabel: 'Grind for All Bags',
+      grindLabel: 'Whole Roasted Beans',
       savePrefix: 'Save',
       regPrefix: 'Reg.',
       viewBundlesCta: 'Explore Tasting Bundles',
     },
     actions: {
-      viewDetails: 'Select Grind & Buy',
+      viewDetails: 'View & Buy',
       quickAdd: 'Add 340g Bag',
       soldOut: 'Sold Out',
       joinWaitlist: 'Join Waitlist',
       notifyMe: 'Notify When Harvest Drops',
-      inquireGear: 'Request Equipment Catalog',
+      inquireGear: 'Contact Us',
       addToBag: 'Add to Bag',
       startMonthlySub: 'Subscribe Monthly (Save 10%)',
       backToShop: 'Back to All Coffee',
@@ -220,11 +219,7 @@ export const en = {
       quantityLabel: 'Quantity',
     },
     grinds: [
-      { id: 'whole-bean', label: 'Whole Bean (Recommended)' },
-      { id: 'espresso', label: 'Espresso (Fine)' },
-      { id: 'pourover', label: 'Pour-Over / V60 (Medium-Fine)' },
-      { id: 'drip', label: 'Drip / Auto-Brewer (Medium)' },
-      { id: 'french-press', label: 'French Press / Cold Brew (Coarse)' },
+      { id: 'whole-bean', label: 'Whole Bean' },
     ],
     frequencies: [
       { id: 'monthly', label: 'Every Month (Recommended)', short: 'Monthly' },
@@ -240,9 +235,9 @@ export const en = {
     eyebrow: 'Flexible Recurring Roasts',
     title: 'Build Your 340g Coffee Subscription',
     subtitle:
-      'Pick your favorite single-origin roast, dial in your grind and cadence, and save 10% automatically (with free Canadian shipping on orders exceeding $100). Manage, pause, or cancel anytime in your Account Dashboard.',
+      'Pick your favorite whole-bean single-origin roast and delivery cadence, and save 10% automatically (with free Canadian shipping on orders exceeding $100). Manage, pause, or cancel anytime in your Account Dashboard.',
     step1: '1. Choose Your 340g Roast',
-    step2: '2. Grind & Bags per Delivery',
+    step2: '2. Bags per Delivery (Whole Bean)',
     step3: '3. Delivery Schedule',
     summaryTitle: 'Your Subscription Summary',
     ctaAddCart: 'Add Subscription to Bag',
@@ -308,12 +303,12 @@ export const en = {
     eyebrow: 'Cafes · Restaurants · Offices',
     title: 'Wholesale & Cafe Partner Program',
     subtitle:
-      'Opening a new cafe or upgrading an established coffee bar? We partner with businesses across Canada on 2lb & 5lb wholesale bags, custom roast profiling, barista training, and flat-burr grinder support.',
+      'Opening a new cafe or upgrading an established coffee bar? We partner with businesses across Canada on fresh whole-bean 2lb & 5lb wholesale bags, custom roast profiling, and barista dial-in support.',
     benefits: [
-      '2lb & 5lb wholesale bags roasted weekly to your bar schedule',
+      'Whole-bean 2lb & 5lb wholesale bags roasted weekly to your bar schedule',
       'Dedicated partner pricing with volume tier savings',
       'Espresso profiling, barista dial-in training & workflow consulting',
-      'Flat-burr grinder sourcing, burr alignment & equipment maintenance guidance',
+      'Rotating single-origin filter & espresso features roasted to order',
     ],
     formTitle: 'Request a Wholesale Sample Kit',
     submitCta: 'Send Partner Inquiry',
@@ -679,36 +674,6 @@ export const en = {
       bagCode: 'SL-S1',
       image: '/images/Back_1.jpeg',
     },
-    {
-      slug: 'flat-burr-grinder-gear',
-      name: 'Precision Flat-Burr Grinders & Bar Gear',
-      subtitle: 'Machined Steel Burrs · Home & Commercial Equipment',
-      category: 'gear',
-      status: 'inquiry',
-      stockStatus: getProductStockStatus('flat-burr-grinder-gear'),
-      badge: 'Gear & Equipment',
-      origin: 'Equipment Program',
-      region: 'Home & Commercial',
-      process: '64mm – 83mm Machined Steel',
-      elevation: 'Precision Alignment',
-      varietal: 'Flat & Conical Burrs',
-      roastLevel: 0,
-      roastLabel: 'Equipment Showcase',
-      bagWeight: 'Custom Spec',
-      priceCents: 0,
-      price1kgCents: 0,
-      subscriptionDiscountPct: 0,
-      tastingNotes: ['Uniform Particle Size', 'Burr Alignment', 'Bar Support'],
-      description:
-        'Uniform grind geometry is half the cup. We advise on and source precision flat-burr and conical grinders, replacement machined burrs, and pour-over bar tools for serious home setups and commercial cafes.',
-      roasterNote:
-        'Tell us your daily volume and brew style through our inquiry form and we will recommend a matched grinder and burr set.',
-      brewRecommendation: 'Pairs with every BurrFect single-origin roast.',
-      accentColor: '#2B2623',
-      bagCode: 'BF-GR',
-      image: '/images/Compak+K10+Burrs.jpg',
-      secondaryImage: '/images/C0004M135.jpg',
-    },
   ] as Product[],
   bundles: [
     {
@@ -897,12 +862,12 @@ export const en = {
     {
       question: 'How does the monthly 340g subscription work?',
       answer:
-        'Choose your favorite 340g roast, grind preference, and cadence (monthly, bi-weekly, or weekly) to automatically save 10% on every bag, with free shipping whenever your order exceeds $100. You can pause, resume, or cancel anytime directly from your Account Dashboard.',
+        'Choose your favorite 340g whole-bean roast and cadence (monthly, bi-weekly, or weekly) to automatically save 10% on every bag, with free shipping whenever your order exceeds $100. You can pause, resume, or cancel anytime directly from your Account Dashboard.',
     },
     {
-      question: 'Should I order whole bean or ground coffee?',
+      question: 'Do you sell whole bean or ground coffee?',
       answer:
-        'We always recommend whole bean paired with a flat-burr grinder for maximum aromatics. If you do not have a grinder yet, we freshly grind to order for espresso, V60 pour-over, drip, or French press right before sealing.',
+        'We roast and ship whole roasted beans exclusively. Keeping beans whole until the moment you grind preserves their volatile aromatics, sweetness, and peak freshness for every espresso shot or pour-over.',
     },
     {
       question: 'How are BurrFect coffees sourced?',
@@ -912,7 +877,7 @@ export const en = {
     {
       question: 'Do you supply cafes, restaurants, and offices?',
       answer:
-        'Absolutely. Visit our Wholesale & Cafes page (linked in the footer) to request a sample kit, 2lb/5lb wholesale pricing, barista training, or flat-burr grinder guidance.',
+        'Absolutely. Visit our Wholesale & Cafes page (linked in the footer) to request a sample kit, 2lb/5lb whole-bean wholesale pricing, or custom roast profiling.',
     },
   ] as FaqItem[],
 };
